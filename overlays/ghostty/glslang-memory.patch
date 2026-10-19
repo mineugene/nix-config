@@ -1,0 +1,23 @@
+--- a/pkg/glslang/build.zig
++++ b/pkg/glslang/build.zig
+@@ -137,12 +137,19 @@
+                 "SPIRV/Logger.cpp",
+                 "SPIRV/SpvBuilder.cpp",
+                 "SPIRV/SpvPostProcess.cpp",
+-                "SPIRV/doc.cpp",
+                 "SPIRV/disassemble.cpp",
+                 "SPIRV/CInterface/spirv_c_interface.cpp",
+             },
+         });
+ 
++        // Clang needs over 10 GiB to compile this opcode table at -O1 and above.
++        try flags.append(b.allocator, "-Os");
++        lib.root_module.addCSourceFile(.{
++            .file = upstream.path("SPIRV/doc.cpp"),
++            .flags = flags.items,
++        });
++        _ = flags.pop();
++
+         if (target.result.os.tag != .windows) {
+             lib.root_module.addCSourceFiles(.{
+                 .root = upstream.path(""),

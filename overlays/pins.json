@@ -1,0 +1,31 @@
+{
+	"bottom": {
+		"owner": "ClementTsang",
+		"repo": "bottom",
+		"mode": "tag",
+		"tagPrefix": "",
+		"version": "0.15.0",
+		"ref": "0.15.0",
+		"srcHash": "sha256-m3acD03z5wYJqziFEOdBAAzA9EqbL99N/H8YQMBWrMI=",
+		"depHash": "sha256-vsVFTkIX5YcMF2HOs2ykcr/9DPnka2uL29WlYnXYjtU="
+	},
+	"graphify": {
+		"owner": "Graphify-Labs",
+		"repo": "graphify",
+		"mode": "tag",
+		"tagPrefix": "v",
+		"version": "0.9.133",
+		"ref": "v0.9.133",
+		"srcHash": "sha256-lQzKdzwY/ENQIgVQkonglcYnkPxQj55QmyIv+eYBP/Y="
+	},
+	"yubikey-touch-detector": {
+		"owner": "max-baz",
+		"repo": "yubikey-touch-detector",
+		"mode": "tag",
+		"tagPrefix": "",
+		"version": "1.15.0",
+		"ref": "1.15.0",
+		"srcHash": "sha256-GaahrYx5ySUIAM073JknQGPwC2pw2VXj3D25sEZANJk=",
+		"depHash": "sha256-Uvybz2i2i/EWJvmvlb4VcJo/2SNaDAuj8t997sxlvtY="
+	}
+}

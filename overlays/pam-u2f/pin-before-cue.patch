@@ -1,0 +1,47 @@
+--- a/util.h	2026-12-20 15:23:00.707949708 -0500
++++ b/util.h	2026-12-20 15:23:08.522808545 -0500
+@@ -19,7 +19,7 @@
+ #define DEFAULT_AUTHFILE_DIR_SSH ".ssh"
+ #define DEFAULT_AUTHPENDING_FILE_PATH "/var/run/user/%d/pam-u2f-authpending"
+ #define DEFAULT_PROMPT "Insert your FIDO authenticator, then press ENTER."
+-#define DEFAULT_CUE "Please touch the FIDO authenticator."
++#define DEFAULT_CUE "Touch the security key"
+ #define DEFAULT_ORIGIN_PREFIX "pam://"
+ #define SSH_ORIGIN "ssh:"
+ 
+--- a/util.c	2026-12-20 15:23:00.707949708 -0500
++++ b/util.c	2026-12-20 15:23:00.721949455 -0500
+@@ -1248,7 +1248,7 @@
+         }
+ 
+         if (opts.pin == FIDO_OPT_TRUE) {
+-          pin = converse(pamh, PAM_PROMPT_ECHO_OFF, "Please enter the PIN: ");
++          pin = converse(pamh, PAM_PROMPT_ECHO_OFF, "Enter the FIDO2 PIN: ");
+           if (pin == NULL) {
+             debug_dbg(cfg, "converse() returned NULL");
+             goto out;
+@@ -1256,6 +1256,24 @@
+         }
+         if (opts.up == FIDO_OPT_TRUE || opts.uv == FIDO_OPT_TRUE) {
+           if (cfg->manual == 0 && cfg->cue && !cued) {
++            /* A rejected PIN is detected before the key waits for a touch, so
++               the cue is held back until a touch-free PIN check succeeds. */
++            if (pin != NULL && opts.up == FIDO_OPT_TRUE &&
++                fido_assert_set_up(assert, FIDO_OPT_FALSE) == FIDO_OK) {
++              r = fido_dev_get_assert(authlist[j], assert, pin);
++              if (fido_assert_set_up(assert, FIDO_OPT_TRUE) != FIDO_OK) {
++                debug_dbg(cfg, "Failed to set UP");
++                goto out;
++              }
++              if (r == FIDO_ERR_PIN_INVALID || r == FIDO_ERR_PIN_BLOCKED ||
++                  r == FIDO_ERR_PIN_AUTH_BLOCKED) {
++                debug_dbg(cfg, "PIN rejected: %s (%d)", fido_strerr(r), r);
++                explicit_bzero(pin, strlen(pin));
++                free(pin);
++                pin = NULL;
++                continue;
++              }
++            }
+             cued = 1;
+             converse(pamh, PAM_TEXT_INFO,
+                      cfg->cue_prompt != NULL ? cfg->cue_prompt : DEFAULT_CUE);

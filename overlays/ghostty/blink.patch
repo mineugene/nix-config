@@ -1,0 +1,86 @@
+--- a/src/renderer/Thread.zig
++++ b/src/renderer/Thread.zig
+@@ -17,7 +17,9 @@
+ const Allocator = std.mem.Allocator;
+ const log = std.log.scoped(.renderer_thread);
+ 
+-const CURSOR_BLINK_INTERVAL = 600;
++const CURSOR_BLINK_WAIT = 700;
++const CURSOR_BLINK_ON = 400;
++const CURSOR_BLINK_OFF = 250;
+ 
+ /// Whether calls to `drawFrame` must be done from the app thread.
+ ///
+@@ -237,10 +239,11 @@
+     try self.wakeup.notify();
+ 
+     // Start blinking the cursor.
++    self.flags.cursor_blink_visible = true;
+     self.cursor_h.run(
+         &self.loop,
+         &self.cursor_c,
+-        cursorBlinkInterval(),
++        cursorBlinkWaitInterval(),
+         Thread,
+         self,
+         cursorTimerCallback,
+@@ -370,7 +373,7 @@
+                         self.cursor_h.run(
+                             &self.loop,
+                             &self.cursor_c,
+-                            cursorBlinkInterval(),
++                            cursorBlinkWaitInterval(),
+                             Thread,
+                             self,
+                             cursorTimerCallback,
+@@ -386,7 +389,7 @@
+                         &self.loop,
+                         &self.cursor_c,
+                         &self.cursor_c_cancel,
+-                        cursorBlinkInterval(),
++                        cursorBlinkWaitInterval(),
+                         Thread,
+                         self,
+                         cursorTimerCallback,
+@@ -679,7 +682,7 @@
+     t.cursor_h.run(
+         &t.loop,
+         &t.cursor_c,
+-        cursorBlinkInterval(),
++        cursorBlinkInterval(t.flags.cursor_blink_visible),
+         Thread,
+         t,
+         cursorTimerCallback,
+@@ -730,8 +733,7 @@
+     return .disarm;
+ }
+ 
+-/// Returns the interval for the blinking cursor in milliseconds.
+-fn cursorBlinkInterval() u64 {
++fn cursorBlinkScaled(interval: u64) u64 {
+     if (std.valgrind.runningOnValgrind() > 0) {
+         // If we're running under Valgrind, the cursor blink adds enough
+         // churn that it makes some stalls annoying unless you're on a
+@@ -740,10 +742,20 @@
+         // This is a hack, we should change some of our cursor timer
+         // logic to be more efficient:
+         // https://github.com/ghostty-org/ghostty/issues/8003
+-        return CURSOR_BLINK_INTERVAL * 5;
++        return interval * 5;
+     }
+ 
+-    return CURSOR_BLINK_INTERVAL;
++    return interval;
++}
++
++/// Returns the delay before a blinking cursor starts blinking, in milliseconds.
++fn cursorBlinkWaitInterval() u64 {
++    return cursorBlinkScaled(CURSOR_BLINK_WAIT);
++}
++
++/// Returns the current phase duration for the blinking cursor, in milliseconds.
++fn cursorBlinkInterval(visible: bool) u64 {
++    return cursorBlinkScaled(if (visible) CURSOR_BLINK_ON else CURSOR_BLINK_OFF);
+ }
+ 
+ /// Schedules incremental terminal compression after renderer activity stops.

@@ -1,0 +1,36 @@
+# Release tags point at commits already verified on main. The tag run rechecks
+# the full flake and publishes the Forgejo release.
+name: Release
+
+on:
+    push:
+        tags: ["v*.*.*"]
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: false
+
+jobs:
+    release:
+        runs-on: nixos
+        timeout-minutes: 120
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+            - name: Verify tag is on main
+              run: git merge-base --is-ancestor "${{ github.sha }}" origin/main
+            - name: Run full checks
+              run: sh .forgejo/scripts/trusted-ci.sh
+            - name: Create Forgejo release
+              env:
+                  FORGEJO_URL: ${{ github.server_url }}
+                  FORGEJO_REPOSITORY: ${{ github.repository }}
+                  TAG: ${{ github.ref_name }}
+                  TARGET: ${{ github.sha }}
+                  RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+              run: nix develop --command sh .forgejo/scripts/create-release.sh
