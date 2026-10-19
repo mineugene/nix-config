@@ -1,0 +1,43 @@
+# Pull requests run the fast gate without secrets. Trusted pushes to main and
+# maintainer dispatches run the full flake check and may write the build cache.
+name: CI
+
+on:
+    pull_request:
+    push:
+        branches: [main]
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ${{ github.workflow }}-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    pull-request:
+        if: ${{ github.event_name == 'pull_request' }}
+        runs-on: nixos
+        timeout-minutes: 120
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: 1
+                  persist-credentials: false
+            - name: Inspect flake metadata
+              run: nix flake metadata
+            - name: Run fast checks
+              run: nix build --no-link --print-build-logs .#checks.x86_64-linux.fast
+
+    trusted:
+        if: ${{ github.event_name != 'pull_request' }}
+        runs-on: nixos
+        timeout-minutes: 120
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: 0
+                  persist-credentials: false
+            - name: Run full checks
+              run: sh .forgejo/scripts/trusted-ci.sh
