@@ -23,7 +23,7 @@ export XDG_DATA_HOME="$work/data"
 export XDG_CACHE_HOME="$work/cache"
 export PIPEWIRE_RUNTIME_DIR="$work"
 export PIPEWIRE_REMOTE=pipewire-0
-export WIREPLUMBER_DEBUG=openxlr-capture:I
+export WIREPLUMBER_DEBUG=openxlr-capture:I,wp-core:I
 mkdir -p "$XDG_CONFIG_HOME/wireplumber/wireplumber.conf.d"
 cp "$captureRoutingConfig" "$XDG_CONFIG_HOME/wireplumber/wireplumber.conf.d/90-capture-routing.conf"
 
@@ -48,7 +48,7 @@ linked_source() {
 wait_source() {
     expected=$1
     attempt=0
-    while test "$attempt" -lt 250; do
+    while test "$attempt" -lt 3000; do
         actual=$(linked_source)
         if test "$actual" = "$expected"; then
             printf 'linked source: %s\n' "${actual:-none}"
@@ -65,8 +65,9 @@ start_wireplumber() {
     wireplumber --profile policy >"$work/wireplumber.log" 2>&1 &
     wireplumber_pid=$!
     attempt=0
-    while test "$attempt" -lt 250; do
-        if grep -q 'capture target restore ready' "$work/wireplumber.log"; then
+    while test "$attempt" -lt 3000; do
+        if grep -q 'capture target restore ready' "$work/wireplumber.log" &&
+            grep -q 'done loading components' "$work/wireplumber.log"; then
             return
         fi
         sleep 0.02
@@ -94,7 +95,7 @@ start_capture() {
     fi
     capture_pid=$!
     attempt=0
-    while test "$attempt" -lt 250; do
+    while test "$attempt" -lt 3000; do
         if test -n "$(app_id)"; then
             return
         fi
@@ -113,20 +114,20 @@ stop_capture() {
 
 pipewire >"$work/pipewire.log" 2>&1 &
 pipewire_pid=$!
-for attempt in $(seq 1 200); do
+for attempt in $(seq 1 3000); do
     if pw-cli info 0 >/dev/null 2>&1; then
         break
     fi
-    test "$attempt" -lt 200
+    test "$attempt" -lt 3000
     sleep 0.02
 done
 pipewire-pulse >"$work/pulse.log" 2>&1 &
 pulse_pid=$!
-for attempt in $(seq 1 200); do
+for attempt in $(seq 1 3000); do
     if pactl info >/dev/null 2>&1; then
         break
     fi
-    test "$attempt" -lt 200
+    test "$attempt" -lt 3000
     sleep 0.02
 done
 start_wireplumber
@@ -147,7 +148,7 @@ wait_source test_source_b
 shell-audio capture-target test_source_b "$stream_id"
 wait_source test_source_b
 attempt=0
-while test "$attempt" -lt 500; do
+while test "$attempt" -lt 3000; do
     if grep -R -q 'test_source_b' "$XDG_STATE_HOME/wireplumber"; then
         break
     fi

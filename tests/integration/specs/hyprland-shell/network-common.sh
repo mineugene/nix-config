@@ -74,6 +74,7 @@ chmod +x "$TMPDIR/network-bin/iwctl"
 cat > "$TMPDIR/network-bin/rofi" <<'SH'
 #!/bin/sh
 set -eu
+cat > /dev/null
 case " $* " in
     *' -password '*) printf '%s\n' "${SHELL_NETWORK_PASSPHRASE:-}" ;;
     *) printf '%s\n' "${SHELL_NETWORK_PROMPT:-}" ;;

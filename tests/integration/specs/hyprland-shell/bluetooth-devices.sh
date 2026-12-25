@@ -92,19 +92,20 @@ cat > "$TMPDIR/bluetooth-devices-bin/scan" <<'SH'
 set -eu
 printf '%s\n' "$*" >> "$SHELL_BLUETOOTH_SCAN_LOG"
 case $1 in
-    --timeout) sleep "$2" ;;
+    --timeout) while [ ! -e "$SHELL_BLUETOOTH_SCAN_RELEASE" ]; do sleep 0.1; done ;;
 esac
 SH
 chmod +x "$TMPDIR/bluetooth-devices-bin/scan"
 export SHELL_BLUETOOTH_SCAN_LOG="$TMPDIR/bluetooth-scan-args"
+export SHELL_BLUETOOTH_SCAN_RELEASE="$TMPDIR/bluetooth-scan-release"
 : > "$SHELL_BLUETOOTH_SCAN_LOG"
 rm -rf "$TMPDIR/bluetooth-scan-state"
 SHELL_BLUETOOTHCTL="$TMPDIR/bluetooth-devices-bin/scan" \
     SHELL_BLUETOOTH_SCAN_SECONDS=2 \
     SHELL_BLUETOOTH_STATE_ROOT="$TMPDIR/bluetooth-scan-state" \
     shell-bluetooth scan
+wait_until has_lines "$SHELL_BLUETOOTH_SCAN_LOG" 1
 test "$(cat "$SHELL_BLUETOOTH_SCAN_LOG")" = '--timeout 2 scan on'
-sleep 1
 test -e "$TMPDIR/bluetooth-scan-state/scanning"
-sleep 2
-test ! -e "$TMPDIR/bluetooth-scan-state/scanning"
+: > "$SHELL_BLUETOOTH_SCAN_RELEASE"
+wait_until test ! -e "$TMPDIR/bluetooth-scan-state/scanning"

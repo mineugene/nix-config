@@ -16,4 +16,8 @@ record-pending() {
 }
 zle -N record-pending
 bindkey '^Xr' record-pending
+zle-line-init() {
+    : > "$TEST_PROMPT"
+}
+zle -N zle-line-init
 : > "$TEST_READY"

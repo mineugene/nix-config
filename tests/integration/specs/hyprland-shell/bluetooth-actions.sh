@@ -49,6 +49,7 @@ test ! -e "$broadcast_state/broadcasting"
 cat > "$TMPDIR/bluetooth-devices-bin/rofi" <<'SH'
 #!/bin/sh
 set -eu
+cat > /dev/null
 printf '%s\n' "${SHELL_BLUETOOTH_PROMPT:-}"
 SH
 chmod +x "$TMPDIR/bluetooth-devices-bin/rofi"

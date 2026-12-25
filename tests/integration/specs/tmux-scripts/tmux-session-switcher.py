@@ -188,6 +188,7 @@ def main():
                     TEST_FUNCTIONS=str(functions),
                     TEST_ATTACH_CONTEXT=str(root / "attach-context"),
                     TEST_PENDING=str(root / "pending"),
+                    TEST_PROMPT=str(root / "prompt"),
                     TEST_READY=str(root / f"ready-{expected}"),
                     TEST_ZLE_SETUP=os.environ["zleSetup"],
                 )
@@ -262,7 +263,10 @@ def main():
                             "list-clients", "-F", "#{client_pid} #{client_flags}"
                         ).stdout,
                     )
+                    prompt = root / "prompt"
+                    prompt.unlink(missing_ok=True)
                     tmux("detach-client", "-s", f"={expected}")
+                    assert wait_for(prompt.exists), "shell prompt did not return"
                     pending = root / "pending"
                     pending.unlink(missing_ok=True)
                     os.write(master, b"\x18r")
