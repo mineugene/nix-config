@@ -1,7 +1,5 @@
 lutils = require("linking-utils")
 cutils = require("common-utils")
-Log.open_topic("openxlr-capture"):info("capture target restore ready")
-
 SimpleEventHook({
 	name = "openxlr/follow-default-capture-target",
 	before = "linking/find-defined-target",
@@ -84,3 +82,5 @@ SimpleEventHook({
 		end
 	end,
 }):register()
+
+Log.open_topic("openxlr-capture"):info("capture target restore ready")
