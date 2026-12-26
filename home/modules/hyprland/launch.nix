@@ -22,10 +22,8 @@ in
     };
 
     config = lib.mkIf cfg.launchFromTty {
-        programs.zsh.loginExtra = builtins.readFile (
-            pkgs.replaceVars ./scripts/tty-launch.sh {
-                tty = cfg.launchTty;
-            }
+        programs.zsh.loginExtra = builtins.replaceStrings [ "@tty@" ] [ cfg.launchTty ] (
+            builtins.readFile ./scripts/tty-launch.sh
         );
     };
 }

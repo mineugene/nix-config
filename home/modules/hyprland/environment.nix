@@ -40,10 +40,8 @@ in
         configFile.ibm-plex-slashed-zero = {
             enable = true;
             priority = 60;
-            text = builtins.readFile (
-                pkgs.replaceVars ./config/ibm-plex-slashed-zero.conf.in {
-                    interfaceFamily = theme.fonts.interface.family;
-                }
+            text = builtins.replaceStrings [ "@interfaceFamily@" ] [ theme.fonts.interface.family ] (
+                builtins.readFile ./config/ibm-plex-slashed-zero.conf.in
             );
         };
     };
