@@ -4,15 +4,10 @@ set -eu
 
 runHook preBuild
 
-pids=
 for weight in $weights; do
     nerd-font-patcher --quiet --complete --careful --variable-width-glyphs \
         --outputdir "$weight" "$fontDir/$weight.ttc" \
-        > "$weight.log" 2>&1 &
-    pids="$pids $!"
-done
-for pid in $pids; do
-    wait "$pid"
+        > "$weight.log" 2>&1
 done
 sh "$filterLog" ./*.log
 for weight in $weights; do

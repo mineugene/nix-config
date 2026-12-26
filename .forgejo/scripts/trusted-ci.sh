@@ -9,5 +9,6 @@ nix run .#gitleaks -- git --redact
 nix flake check --no-build
 drvs=$(nix eval --raw .#checks.x86_64-linux --apply \
     'checks: toString (map (check: check.drvPath + "^*") (builtins.attrValues checks))')
+# Build one derivation at a time; the runner has 8 GiB without swap.
 # shellcheck disable=SC2086 # Store paths contain no whitespace or glob matches.
-nix build --no-link --print-build-logs $drvs
+nix build --max-jobs 1 --no-link --print-build-logs $drvs

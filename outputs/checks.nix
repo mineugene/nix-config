@@ -400,6 +400,7 @@ let
     fontChecks = [
         "fonts"
         "iosevka-ss04"
+        "iosevka-ss04-nf"
     ];
 in
 checks
