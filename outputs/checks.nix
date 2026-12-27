@@ -72,6 +72,16 @@ let
 
     yaziModuleConfiguration = mkModuleFixture "yazi-module-check" [ publicHomeModules.yazi ];
 
+    batCompletionConfiguration = mkModuleFixture "bat-completion-check" [
+        publicHomeModules.bat
+        publicHomeModules.zsh
+        {
+            programs.fzf.enable = true;
+            programs.git.enable = true;
+            programs.tmux.enable = true;
+        }
+    ];
+
     graphifyConfiguration = mkHomeConfiguration defaultHostConfig [
         publicHomeModules.graphify
         {
@@ -322,6 +332,13 @@ let
         userService = yubikeyTouchNotifyConfiguration.config.systemd.user.services.yubikey-touch-notify;
     };
 
+    batCompletionCheck = import ../tests/integration/specs/bat-completion {
+        inherit pkgs;
+        zshrc = pkgs.writeText "bat-completion-zshrc" (
+            batCompletionConfiguration.config.home.file.".config/zsh/.zshrc".text
+        );
+    };
+
     yaziCheck = import ../tests/integration/specs/yazi {
         inherit pkgs;
         yazi = yaziModuleConfiguration.config.programs.yazi;
@@ -369,6 +386,7 @@ let
         yubikey-touch-notify = yubikeyTouchNotifyCheck;
         hypridle = hypridleCheck;
         desktop-theme = desktopThemeCheck;
+        bat-completion = batCompletionCheck;
         yazi = yaziCheck;
         quickshell = quickshellCheck;
         pinentry = pinentryCheck;

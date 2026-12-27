@@ -1,4 +1,9 @@
-{ lib, pkgs, ... }:
+{
+    config,
+    lib,
+    pkgs,
+    ...
+}:
 let
     # Home Manager already adds each profile's site-functions to fpath, so only
     # completions that profiles do not provide are listed here.
@@ -6,8 +11,14 @@ let
         docker_29
     ];
 
+    batCompletions = pkgs.runCommandLocal "bat-zsh-completions" {
+        nativeBuildInputs = [ config.programs.bat.package ];
+    } (builtins.readFile ./scripts/bat-completions.sh);
+
     completionPaths = builtins.concatStringsSep " " (
-        map (pkg: "${pkg}/share/zsh/site-functions") (completionPkgs ++ [ gitCompletions ])
+        map (pkg: "${pkg}/share/zsh/site-functions") (
+            completionPkgs ++ [ gitCompletions ] ++ lib.optional config.programs.bat.enable batCompletions
+        )
     );
     gitCompletions = pkgs.linkFarm "git-zsh-completions" [
         {
