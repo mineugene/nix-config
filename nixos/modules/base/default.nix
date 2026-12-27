@@ -1,4 +1,7 @@
+{ pkgs, ... }:
 {
+    environment.systemPackages = [ pkgs.bind ];
+
     nix.settings = {
         experimental-features = [
             "nix-command"

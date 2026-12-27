@@ -34,6 +34,7 @@
         WGETRC = "${config.xdg.configHome}/wget/wgetrc";
     };
     home.packages = with pkgs; [
+        bind
         jq
         ripgrep
         sd
