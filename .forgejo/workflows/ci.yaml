@@ -27,8 +27,12 @@ jobs:
                   persist-credentials: false
             - name: Inspect flake metadata
               run: nix flake metadata
+            # Evaluation holds about 6 GiB until its process exits, and the runner
+            # has no swap. It must exit before builds start.
             - name: Run fast checks
-              run: nix build --no-link --print-build-logs .#checks.x86_64-linux.fast
+              run: |
+                  drv=$(nix eval --raw .#checks.x86_64-linux.fast.drvPath)
+                  nix build --max-jobs 1 --cores 2 --no-link --print-build-logs "$drv^*"
 
     trusted:
         if: ${{ github.event_name != 'pull_request' }}

@@ -4,19 +4,19 @@
 		"repo": "bottom",
 		"mode": "tag",
 		"tagPrefix": "",
-		"version": "0.15.0",
-		"ref": "0.15.0",
-		"srcHash": "sha256-m3acD03z5wYJqziFEOdBAAzA9EqbL99N/H8YQMBWrMI=",
-		"depHash": "sha256-vsVFTkIX5YcMF2HOs2ykcr/9DPnka2uL29WlYnXYjtU="
+		"version": "0.16.1",
+		"ref": "0.16.1",
+		"srcHash": "sha256-TFOOu+CEYWAv9VqL9V4MkEYVJhwX/vUsu54vVVeNj3E=",
+		"depHash": "sha256-XvcO4ONsd82B0mX4CKWh86dYGh1Uj9v8VyEO8S08bFE="
 	},
 	"graphify": {
 		"owner": "Graphify-Labs",
 		"repo": "graphify",
 		"mode": "tag",
 		"tagPrefix": "v",
-		"version": "0.9.133",
-		"ref": "v0.9.133",
-		"srcHash": "sha256-lQzKdzwY/ENQIgVQkonglcYnkPxQj55QmyIv+eYBP/Y="
+		"version": "0.9.134",
+		"ref": "v0.9.134",
+		"srcHash": "sha256-IcpQnAbefkiipJgj6orM/t7XILcq5hCb6PNcqEd17mc="
 	},
 	"yubikey-touch-detector": {
 		"owner": "max-baz",

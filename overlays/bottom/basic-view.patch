@@ -1,6 +1,6 @@
-diff --git a/src/canvas/components/data_table/column.rs b/src/canvas/components/data_table/column.rs
---- a/src/canvas/components/data_table/column.rs
-+++ b/src/canvas/components/data_table/column.rs
+diff -ruN old-a/src/canvas/components/data_table/column.rs old-b/src/canvas/components/data_table/column.rs
+--- old-a/src/canvas/components/data_table/column.rs
++++ old-b/src/canvas/components/data_table/column.rs
 @@ -19,6 +19,9 @@
          max_percentage: Option<f32>,
      },
@@ -11,7 +11,7 @@ diff --git a/src/canvas/components/data_table/column.rs b/src/canvas/components/
      /// A width of this type is either as long as specified, or does not appear
      /// at all.
      Hard(u16),
-@@ -133,6 +136,14 @@
+@@ -142,6 +145,14 @@
          }
      }
  
@@ -26,7 +26,7 @@ diff --git a/src/canvas/components/data_table/column.rs b/src/canvas/components/
      pub const fn hard(inner: H, width: u16) -> Self {
          Self {
              inner,
-@@ -181,6 +192,7 @@
+@@ -190,6 +201,7 @@
  
          let mut total_width_left = total_width;
          let mut calculated_widths = vec![];
@@ -34,7 +34,7 @@ diff --git a/src/canvas/components/data_table/column.rs b/src/canvas/components/
          let columns = if left_to_right {
              Either::Left(self.iter())
          } else {
-@@ -213,6 +225,7 @@
+@@ -222,6 +234,7 @@
  
                      min(min(soft_limit, *desired), total_width_left)
                  }
@@ -42,7 +42,7 @@ diff --git a/src/canvas/components/data_table/column.rs b/src/canvas/components/
                  ColumnWidthBounds::Hard(width) => *width,
                  ColumnWidthBounds::FollowHeader => column.header_len() as u16,
              };
-@@ -221,6 +234,7 @@
+@@ -230,6 +243,7 @@
                  break;
              } else {
                  total_width_left = total_width_left.saturating_sub(new_width + COLUMN_SPACING);
@@ -50,7 +50,7 @@ diff --git a/src/canvas/components/data_table/column.rs b/src/canvas/components/
  
                  // SAFETY: This is safe as we call `stop_allocating_space` which
                  // checks that the value pushed is greater than
-@@ -234,26 +248,32 @@
+@@ -243,26 +257,32 @@
          if !calculated_widths.is_empty() {
              if !left_to_right {
                  calculated_widths.reverse();
@@ -99,7 +99,7 @@ diff --git a/src/canvas/components/data_table/column.rs b/src/canvas/components/
              }
          }
  
-@@ -288,4 +308,19 @@
+@@ -297,4 +317,19 @@
          let column = Column::new(TestInnerColumn);
          assert_eq!(column.header(), TestInnerColumn.header());
      }
@@ -119,10 +119,10 @@ diff --git a/src/canvas/components/data_table/column.rs b/src/canvas/components/
 +        );
 +    }
  }
-diff --git a/src/canvas/components/data_table/sortable.rs b/src/canvas/components/data_table/sortable.rs
---- a/src/canvas/components/data_table/sortable.rs
-+++ b/src/canvas/components/data_table/sortable.rs
-@@ -212,6 +212,14 @@
+diff -ruN old-a/src/canvas/components/data_table/sortable.rs old-b/src/canvas/components/data_table/sortable.rs
+--- old-a/src/canvas/components/data_table/sortable.rs
++++ old-b/src/canvas/components/data_table/sortable.rs
+@@ -261,6 +261,15 @@
          }
      }
  
@@ -131,32 +131,33 @@ diff --git a/src/canvas/components/data_table/sortable.rs b/src/canvas/component
 +        Self {
 +            column: Column::fill(inner),
 +            default_order: SortOrder::const_default(),
++            default_mode: SortMode::const_default(),
 +        }
 +    }
 +
      /// Creates a new [`SortColumn`] with a hard width, which has no shortcut
      /// and sorts by default in ascending order ([`SortOrder::Ascending`]).
      pub const fn hard(inner: T, width: u16) -> Self {
-diff --git a/src/canvas/components/pipe_gauge.rs b/src/canvas/components/pipe_gauge.rs
---- a/src/canvas/components/pipe_gauge.rs
-+++ b/src/canvas/components/pipe_gauge.rs
-@@ -60,6 +60,7 @@
-     inner_label: Option<Line<'a>>,
+diff -ruN old-a/src/canvas/components/pipe_gauge.rs old-b/src/canvas/components/pipe_gauge.rs
+--- old-a/src/canvas/components/pipe_gauge.rs
++++ old-b/src/canvas/components/pipe_gauge.rs
+@@ -63,6 +63,7 @@
+     inner_label_fallback: Option<Line<'a>>,
      label_style: Style,
      gauge_style: Style,
 +    bracket_style: Style,
      hide_parts: LabelLimit,
      bar_type: BarType,
  }
-@@ -73,6 +74,7 @@
-             inner_label: None,
+@@ -78,6 +79,7 @@
+             inner_label_fallback: None,
              label_style: Style::default(),
              gauge_style: Style::default(),
 +            bracket_style: Style::default(),
              hide_parts: LabelLimit::default(),
              bar_type: BarType::default(),
          }
-@@ -120,6 +122,13 @@
+@@ -148,6 +150,13 @@
          self
      }
  
@@ -170,7 +171,7 @@ diff --git a/src/canvas/components/pipe_gauge.rs b/src/canvas/components/pipe_ga
      /// Whether to hide parts of the gauge/label if the inner label wouldn't
      /// fit.
      pub fn hide_parts(mut self, hide_parts: LabelLimit) -> Self {
-@@ -228,14 +237,19 @@
+@@ -256,14 +265,19 @@
              }
              LabelLimit::Auto(_) | LabelLimit::None => {
                  // FIXME: "[" and "]" don't look that great with block bars.
@@ -192,9 +193,9 @@ diff --git a/src/canvas/components/pipe_gauge.rs b/src/canvas/components/pipe_ga
                      gauge_area.width,
                  );
  
-diff --git a/src/canvas/widgets/cpu_basic.rs b/src/canvas/widgets/cpu_basic.rs
---- a/src/canvas/widgets/cpu_basic.rs
-+++ b/src/canvas/widgets/cpu_basic.rs
+diff -ruN old-a/src/canvas/widgets/cpu_basic.rs old-b/src/canvas/widgets/cpu_basic.rs
+--- old-a/src/canvas/widgets/cpu_basic.rs
++++ old-b/src/canvas/widgets/cpu_basic.rs
 @@ -69,6 +69,7 @@
                  PipeGauge::default()
                      .gauge_style(style)
@@ -223,9 +224,9 @@ diff --git a/src/canvas/widgets/cpu_basic.rs b/src/canvas/widgets/cpu_basic.rs
                  self.styles.cpu_colour_styles[index % self.styles.cpu_colour_styles.len()],
              ),
          };
-diff --git a/src/widgets/process_table/process_data.rs b/src/widgets/process_table/process_data.rs
---- a/src/widgets/process_table/process_data.rs
-+++ b/src/widgets/process_table/process_data.rs
+diff -ruN old-a/src/widgets/process_table/process_data.rs old-b/src/widgets/process_table/process_data.rs
+--- old-a/src/widgets/process_table/process_data.rs
++++ old-b/src/widgets/process_table/process_data.rs
 @@ -9,7 +9,10 @@
  };
  
@@ -238,23 +239,23 @@ diff --git a/src/widgets/process_table/process_data.rs b/src/widgets/process_tab
  
  use super::process_columns::ProcColumn;
  #[cfg(target_os = "linux")]
-@@ -229,6 +232,7 @@
-     pub user: Option<Arc<str>>,
+@@ -267,6 +270,7 @@
+     pub group: MergedValue<Arc<str>>,
      pub num_similar: u64,
      pub disabled: bool,
 +    pub underline: bool,
      pub time: Duration,
      #[cfg(feature = "gpu")]
      pub gpu_mem_usage: MemUsage,
-@@ -276,6 +280,7 @@
-             user: process.user.clone(),
+@@ -329,6 +333,7 @@
+             group: process.group.clone().into(),
              num_similar: 1,
              disabled: false,
 +            underline: false,
              time: process.time,
              #[cfg(feature = "gpu")]
              gpu_mem_usage: if is_mem_percent {
-@@ -418,11 +423,16 @@
+@@ -571,11 +576,16 @@
  
      #[inline(always)]
      fn style_row<'a>(&self, row: Row<'a>, painter: &Painter) -> Row<'a> {
@@ -274,10 +275,10 @@ diff --git a/src/widgets/process_table/process_data.rs b/src/widgets/process_tab
      }
  
      fn column_widths<C: DataTableColumn<ProcColumn>>(data: &[Self], columns: &[C]) -> Vec<u16>
-diff --git a/src/widgets/process_table.rs b/src/widgets/process_table.rs
---- a/src/widgets/process_table.rs
-+++ b/src/widgets/process_table.rs
-@@ -63,7 +63,7 @@
+diff -ruN old-a/src/widgets/process_table.rs old-b/src/widgets/process_table.rs
+--- old-a/src/widgets/process_table.rs
++++ old-b/src/widgets/process_table.rs
+@@ -67,7 +67,7 @@
      pub(crate) fn new(default_collapsed: bool) -> Self {
          if default_collapsed {
              TreeCollapsed::DefaultCollapse {
@@ -286,7 +287,7 @@ diff --git a/src/widgets/process_table.rs b/src/widgets/process_table.rs
              }
          } else {
              TreeCollapsed::DefaultExpand {
-@@ -140,31 +140,31 @@
+@@ -144,54 +144,46 @@
      use ProcColumn::*;
  
      match column {
@@ -304,9 +305,15 @@ diff --git a/src/widgets/process_table.rs b/src/widgets/process_table.rs
 -        TotalRead => SortColumn::hard(TotalRead, 8).default_descending(),
 -        TotalWrite => SortColumn::hard(TotalWrite, 8).default_descending(),
 -        User => SortColumn::soft(User, Some(0.05)),
--        State => SortColumn::hard(State, 9),
--        Time => SortColumn::new(Time),
--        Priority => SortColumn::new(Priority).default_descending(),
+-        Uid => {
+-            cfg_select! {
+-                target_family = "unix" => SortColumn::soft(Uid, None),
+-                target_family = "windows" => {
+-                    // SIDs can get really long so just make it soft.
+-                    SortColumn::soft(Uid, Some(0.05))
+-                }
+-            }
+-        }
 +        CpuPercent => SortColumn::soft(CpuPercent, None).default_descending(),
 +        MemValue => SortColumn::soft(MemValue, None).default_descending(),
 +        MemPercent => SortColumn::soft(MemPercent, None).default_descending(),
@@ -321,6 +328,15 @@ diff --git a/src/widgets/process_table.rs b/src/widgets/process_table.rs
 +        TotalRead => SortColumn::soft(TotalRead, None).default_descending(),
 +        TotalWrite => SortColumn::soft(TotalWrite, None).default_descending(),
 +        User => SortColumn::soft(User, None),
++        Uid => SortColumn::soft(Uid, None),
+         #[cfg(unix)]
+         Gid => SortColumn::soft(Gid, None),
+         #[cfg(unix)]
+-        Group => SortColumn::soft(Group, Some(0.05)),
+-        State => SortColumn::hard(State, 9),
+-        Time => SortColumn::new(Time),
+-        Priority => SortColumn::new(Priority).default_descending(),
++        Group => SortColumn::soft(Group, None),
 +        State => SortColumn::soft(State, None),
 +        Time => SortColumn::soft(Time, None),
 +        Priority => SortColumn::soft(Priority, None).default_descending(),
@@ -336,10 +352,26 @@ diff --git a/src/widgets/process_table.rs b/src/widgets/process_table.rs
          #[cfg(feature = "gpu")]
 -        GpuUtilPercent => SortColumn::new(GpuUtilPercent).default_descending(),
 +        GpuUtilPercent => SortColumn::soft(GpuUtilPercent, None).default_descending(),
+         #[cfg(any(target_os = "linux", target_os = "macos"))]
+-        Threads => SortColumn::new(Threads).default_descending(),
+-        TotalMem => SortColumn::new(TotalMem).default_descending(),
+-        TotalVirt => SortColumn::new(TotalVirt).default_descending(),
++        Threads => SortColumn::soft(Threads, None).default_descending(),
++        TotalMem => SortColumn::soft(TotalMem, None).default_descending(),
++        TotalVirt => SortColumn::soft(TotalVirt, None).default_descending(),
+         #[cfg(target_os = "linux")]
+-        Container => SortColumn::soft(Container, Some(0.1)),
++        Container => SortColumn::soft(Container, None),
+         #[cfg(target_os = "linux")]
+-        Pss => SortColumn::new(Pss).default_descending(),
++        Pss => SortColumn::soft(Pss, None).default_descending(),
+         #[cfg(target_os = "linux")]
+-        Private => SortColumn::new(Private).default_descending(),
++        Private => SortColumn::soft(Private, None).default_descending(),
      }
  }
  
-@@ -514,16 +514,22 @@
+@@ -670,16 +662,22 @@
              ProcWidgetMode::Tree(collapse) => self.get_tree_data(collapse, stored_data),
          };
          self.table.set_data(data);
@@ -366,7 +398,7 @@ diff --git a/src/widgets/process_table.rs b/src/widgets/process_table.rs
  
          let search_query = self.get_query();
          let is_using_command = self.is_using_command();
-@@ -654,7 +660,7 @@
+@@ -810,7 +808,7 @@
              filtered_tree
          };
  
@@ -375,8 +407,8 @@ diff --git a/src/widgets/process_table.rs b/src/widgets/process_table.rs
          let mut prefixes = vec![];
          let mut stack = orphan_pids
              .iter()
-@@ -679,13 +685,21 @@
-         sort_skip_pid_asc(column.inner(), &mut stack, self.table.order());
+@@ -847,13 +845,21 @@
+         );
  
          let mut length_stack = vec![stack.len()];
 +        let mut previous_depth = None;
@@ -397,8 +429,8 @@ diff --git a/src/widgets/process_table.rs b/src/widgets/process_table.rs
 -            let is_last = *siblings_left == 0;
  
              if collapsed.is_collapsed(process.pid) {
-                 let mut summed_process = process.clone();
-@@ -718,53 +732,21 @@
+                 let has_children = filtered_tree
+@@ -862,53 +868,21 @@
  
                  // This is so that if an entry is "collapsed" but there are no
                  // children, avoid drawing the "+".
@@ -426,7 +458,7 @@ diff --git a/src/widgets/process_table.rs b/src/widgets/process_table.rs
 +                let marker = if has_children { '+' } else { ' ' };
 +                let prefix = depth_prefix(prefixes.len(), marker);
  
-                 data.push(summed_process.prefix(Some(prefix)).disabled(disabled));
+                 data.push(process.prefix(Some(prefix)).disabled(disabled));
              } else {
 -                let prefix = if prefixes.is_empty() {
 -                    String::default()
@@ -460,15 +492,15 @@ diff --git a/src/widgets/process_table.rs b/src/widgets/process_table.rs
  
                      let mut children = children_pids
                          .iter()
-@@ -1206,6 +1188,7 @@
-             user: Some("N/A".into()),
+@@ -1500,6 +1474,7 @@
+             group: None.into(),
              num_similar: 0,
              disabled: false,
 +            underline: false,
              time: Duration::from_secs(0),
              #[cfg(feature = "gpu")]
              gpu_mem_usage: MemUsage::Percent(1.1),
-@@ -1329,6 +1312,20 @@
+@@ -1800,6 +1775,20 @@
      }
  
      #[test]
@@ -489,7 +521,7 @@ diff --git a/src/widgets/process_table.rs b/src/widgets/process_table.rs
      fn default_sort_honoured() {
          let init_columns = [
              ProcWidgetColumn::PidOrCount,
-@@ -1726,6 +1723,40 @@
+@@ -2202,6 +2191,40 @@
          assert_eq!(get_columns(&state.table), original_columns);
      }
  
@@ -530,7 +562,7 @@ diff --git a/src/widgets/process_table.rs b/src/widgets/process_table.rs
      /// Sanity test to ensure tree collapse logic works, both when
      /// enabled-by-default or disabled-by-default.
      #[test]
-@@ -1733,7 +1764,9 @@
+@@ -2209,7 +2232,9 @@
          {
              let mut collapsed_by_default = TreeCollapsed::new(true);
  
@@ -541,3 +573,23 @@ diff --git a/src/widgets/process_table.rs b/src/widgets/process_table.rs
  
              collapsed_by_default.collapse(1);
              assert!(collapsed_by_default.is_collapsed(1));
+@@ -2251,7 +2276,8 @@
+             ..Default::default()
+         };
+         let mut state = init_state(table_config, &columns);
+-        let collapsed = TreeCollapsed::new(true);
++        let mut collapsed = TreeCollapsed::new(true);
++        collapsed.collapse(1);
+         state.mode = ProcWidgetMode::Tree(collapsed.clone());
+
+         let process_data = {
+@@ -2368,7 +2394,8 @@
+     fn test_tree_collapse_linux_skips_threads() {
+         let columns = [ProcWidgetColumn::PidOrCount, ProcWidgetColumn::TotalMem];
+         let mut state = init_default_state(&columns);
+-        let collapsed = TreeCollapsed::new(true);
++        let mut collapsed = TreeCollapsed::new(true);
++        collapsed.collapse(1);
+         state.mode = ProcWidgetMode::Tree(collapsed.clone());
+
+         let mut process_parent_mapping = IntHashMap::default();

@@ -33,7 +33,7 @@ Add the flake as an input:
 ```nix
 {
     inputs = {
-        nixpkgs.url = "github:NixOS/nixpkgs/nixpkgs-unstable";
+        nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
         home-manager.url = "github:nix-community/home-manager";
         nix-config.url = "github:mineugene/nix-config";
     };
