@@ -9,7 +9,12 @@ Singleton {
 
     property string popup: ""
     property string primaryName: ""
-    readonly property var screen: Quickshell.screens.find(s => s.name === primaryName) ?? Quickshell.screens[0] ?? null
+
+    function usableScreen(screen) {
+        return screen !== null && screen !== undefined && screen.name !== "" && screen.name !== "{ NULL SCREEN }";
+    }
+
+    readonly property var screen: Quickshell.screens.find(s => root.usableScreen(s) && s.name === primaryName) ?? Quickshell.screens.find(s => root.usableScreen(s)) ?? null
 
     property bool canHibernate: false
     property string previous: ""
