@@ -4,7 +4,6 @@ let
     bottom = import ./bottom final prev;
     dotnetTools = import ./dotnet-tools final prev;
     fonts = import ./fonts final prev;
-    ghostty = import ./ghostty final prev;
     graphify = import ./graphify final prev;
     pamU2f = import ./pam-u2f final prev;
     pi = import ./pi final prev;
@@ -16,7 +15,6 @@ azureCli
 // bottom
 // dotnetTools
 // fonts
-// ghostty
 // graphify
 // pamU2f
 // pi
