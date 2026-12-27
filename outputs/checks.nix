@@ -294,6 +294,12 @@ let
         hyprlandModule = nixosModulePaths.hyprland;
     };
 
+    fido2Check = import ../tests/integration/specs/fido2 {
+        inherit pkgs;
+        nixosSystem = nixpkgs.lib.nixosSystem;
+        fido2Module = nixosModulePaths.fido2;
+    };
+
     posixShellCheck = publicLib.mkPosixShellCheck {
         inherit pkgs;
         src = self;
@@ -376,6 +382,7 @@ let
         monitor-topology = monitorTopologyCheck;
         getty-autologin = gettyAutologinCheck;
         fastfetch = fastfetchCheck;
+        fido2 = fido2Check;
         posix-shell = posixShellCheck;
         runtime-boundary = runtimeBoundaryCheck;
         tmux-scripts = tmuxScriptsCheck;
