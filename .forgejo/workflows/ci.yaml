@@ -1,5 +1,4 @@
-# Pull requests run the fast gate without secrets. Trusted pushes to main and
-# maintainer dispatches run the full flake check and may write the build cache.
+# Pull requests, pushes to main, and dispatches run the same checks.
 name: CI
 
 on:
@@ -16,26 +15,7 @@ concurrency:
     cancel-in-progress: true
 
 jobs:
-    pull-request:
-        if: ${{ github.event_name == 'pull_request' }}
-        runs-on: nixos
-        timeout-minutes: 120
-        steps:
-            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-              with:
-                  fetch-depth: 1
-                  persist-credentials: false
-            - name: Inspect flake metadata
-              run: nix flake metadata
-            # Evaluation holds about 6 GiB until its process exits, and the runner
-            # has no swap. It must exit before builds start.
-            - name: Run fast checks
-              run: |
-                  drv=$(nix eval --raw .#checks.x86_64-linux.fast.drvPath)
-                  nix build --max-jobs 1 --cores 2 --no-link --print-build-logs "$drv^*"
-
-    trusted:
-        if: ${{ github.event_name != 'pull_request' }}
+    gitleaks:
         runs-on: nixos
         timeout-minutes: 120
         steps:
@@ -43,5 +23,44 @@ jobs:
               with:
                   fetch-depth: 0
                   persist-credentials: false
-            - name: Run full checks
-              run: sh .forgejo/scripts/trusted-ci.sh
+            - name: Scan repository history
+              run: sh .forgejo/scripts/ci.sh gitleaks
+
+    flake_eval:
+        runs-on: nixos
+        timeout-minutes: 120
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: 1
+                  persist-credentials: false
+            - name: Evaluate checks
+              run: sh .forgejo/scripts/ci.sh eval "${{ github.sha }}"
+
+    checks:
+        needs: flake_eval
+        runs-on: nixos
+        timeout-minutes: 120
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: 1
+                  persist-credentials: false
+            - name: Build checks
+              run: sh .forgejo/scripts/ci.sh build-all "${{ github.sha }}"
+
+    ci_ok:
+        if: ${{ always() }}
+        needs: [gitleaks, flake_eval, checks]
+        runs-on: nixos
+        timeout-minutes: 5
+        steps:
+            - name: Verify all checks passed
+              env:
+                  GITLEAKS_RESULT: ${{ needs.gitleaks.result }}
+                  FLAKE_EVAL_RESULT: ${{ needs.flake_eval.result }}
+                  CHECKS_RESULT: ${{ needs.checks.result }}
+              run: |
+                  test "$GITLEAKS_RESULT" = success
+                  test "$FLAKE_EVAL_RESULT" = success
+                  test "$CHECKS_RESULT" = success
