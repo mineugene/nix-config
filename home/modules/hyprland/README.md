@@ -51,6 +51,8 @@ Theme and radio power state live under `$XDG_STATE_HOME/mineugene-desktop/`; mon
 
 ## Services
 
+`homeModules.hyprland` also installs `pinentry-quickshell`, a pinentry frontend that sends prompts to the running shell over `$XDG_RUNTIME_DIR/shell-pinentry.sock`. Hosts that select it for `services.gpg-agent.pinentry.package` get the themed dialog; if the shell is not running, gpg-agent receives a cancellation.
+
 | User service                    | Owner                                |
 | ------------------------------- | ------------------------------------ |
 | `quickshell.service`            | Bar, popups, and notification daemon |
@@ -81,7 +83,8 @@ just lint
 just boundary
 just check
 nix build .#checks.x86_64-linux.shell-scripts
+nix build .#checks.x86_64-linux.pinentry
 nix build .#checks.x86_64-linux.quickshell
 ```
 
-Checks cover helper commands, QML and tokens, PipeWire defaults, the Hyprland configuration, and the autologin unit. They do not exercise the lock or real display hardware.
+Checks cover helper commands, the pinentry protocol and shell socket, QML and tokens, PipeWire defaults, the Hyprland configuration, and the autologin unit. They do not exercise the lock or real display hardware.

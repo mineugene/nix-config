@@ -21,6 +21,7 @@ let
     uiConfirm = homePackage "ui-confirm";
     uiPower = homePackage "ui-power";
     uiKill = homePackage "ui-kill";
+    pinentryQuickshell = import ../../../../overlays/pinentry-quickshell/package.nix { inherit pkgs; };
     script =
         {
             name,
@@ -261,6 +262,7 @@ in
             hardwareStatus
             menuCommand
             networkListener
+            pinentryQuickshell
             powerStatus
             workspaceCommand
             pkgs.quickshell

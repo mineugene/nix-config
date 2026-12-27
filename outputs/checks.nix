@@ -11,6 +11,7 @@
 }:
 let
     pkgs = nixpkgs.legacyPackages.${system};
+    pinentryPackage = import ../overlays/pinentry-quickshell/package.nix { pkgs = pkgs; };
 
     defaultHostConfig = {
         inherit system;
@@ -342,6 +343,13 @@ let
             hyprlandModuleConfiguration.config.xdg.dataFile."systemd/user/graphical-session.target.wants/shell-lock.service".source;
         pamModule = ../nixos/modules/hyprland/default.nix;
     };
+
+    pinentryCheck = import ../tests/integration/specs/pinentry {
+        inherit pkgs;
+        pinentry = pkgs.lib.getExe pinentryPackage;
+        shellConfig = hyprlandModuleConfiguration.config.xdg.configFile."quickshell/desktop".source;
+        waitHelpers = ../tests/utility/wait.sh;
+    };
 in
 let
     checks = {
@@ -363,6 +371,7 @@ let
         desktop-theme = desktopThemeCheck;
         yazi = yaziCheck;
         quickshell = quickshellCheck;
+        pinentry = pinentryCheck;
         shell-scripts = import ../tests/integration/specs/hyprland-shell { inherit pkgs; };
         rofi = rofiCheck;
         home-public-modules = publicModuleConfiguration.activationPackage;

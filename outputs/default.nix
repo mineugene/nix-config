@@ -151,6 +151,7 @@ let
             gitleaks = pkgs.gitleaks;
             iosevka-ss04 = pkgs.iosevka-ss04;
             iosevka-ss04-nf = pkgs.iosevka-ss04-nf;
+            pinentry-quickshell = import ../overlays/pinentry-quickshell/package.nix { inherit pkgs; };
             yubikey-touch-detector = pkgs.yubikey-touch-detector;
         };
 

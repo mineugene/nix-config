@@ -53,4 +53,5 @@ ShellRoot {
     PopupEthernet {}
     PopupBluetooth {}
     PopupBattery {}
+    PopupPinentry {}
 }
