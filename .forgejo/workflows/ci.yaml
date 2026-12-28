@@ -16,6 +16,13 @@ concurrency:
 
 jobs:
     gitleaks:
+        if: >-
+            (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+            (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/')) ||
+            (github.event_name == 'pull_request' &&
+            toJSON(github.event.pull_request.flow) == '0' &&
+            toJSON(github.event.pull_request.head.repo_id) != 'null' &&
+            toJSON(github.event.pull_request.head.repo_id) == toJSON(github.event.pull_request.base.repo_id))
         runs-on: nixos
         timeout-minutes: 120
         steps:
@@ -27,6 +34,13 @@ jobs:
               run: sh .forgejo/scripts/ci.sh gitleaks
 
     flake_eval:
+        if: >-
+            (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+            (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/')) ||
+            (github.event_name == 'pull_request' &&
+            toJSON(github.event.pull_request.flow) == '0' &&
+            toJSON(github.event.pull_request.head.repo_id) != 'null' &&
+            toJSON(github.event.pull_request.head.repo_id) == toJSON(github.event.pull_request.base.repo_id))
         runs-on: nixos
         timeout-minutes: 120
         steps:
@@ -49,6 +63,8 @@ jobs:
             - name: Build checks
               run: sh .forgejo/scripts/ci.sh build-all "${{ github.sha }}"
 
+    # ci_ok must remain unguarded: rejected PRs must fail the required check,
+    # not report skipped success.
     ci_ok:
         if: ${{ always() }}
         needs: [gitleaks, flake_eval, checks]
