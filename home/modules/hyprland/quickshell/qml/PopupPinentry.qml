@@ -34,16 +34,6 @@ PanelWindow {
         pinInput.text = "";
         repeatInput.text = "";
         localError = "";
-        Qt.callLater(dialog.focusEntry);
-    }
-
-    function focusEntry() {
-        if (!dialog.visible)
-            return;
-        if (dialog.pinMode)
-            pinInput.forceActiveFocus();
-        else
-            keyHandler.forceActiveFocus();
     }
 
     function submit() {
@@ -53,7 +43,6 @@ PanelWindow {
             if (dialog.showRepeat && pinInput.text !== repeatInput.text) {
                 dialog.localError = dialog.repeatErrorText;
                 repeatInput.text = "";
-                repeatInput.forceActiveFocus();
                 return;
             }
             Pinentry.respond(true, pinInput.text);
@@ -70,6 +59,7 @@ PanelWindow {
         id: field
         property alias text: input.text
         property alias echoMode: input.echoMode
+        property bool takesFocus: false
         property string placeholder: ""
         signal accepted
 
@@ -108,6 +98,7 @@ PanelWindow {
             font.pixelSize: dialog.fontSize
             echoMode: TextInput.Password
             passwordCharacter: "\u2022"
+            focus: field.takesFocus
             clip: true
             onAccepted: field.accepted()
             onTextChanged: {
@@ -191,7 +182,7 @@ PanelWindow {
     Item {
         id: keyHandler
         anchors.fill: parent
-        focus: true
+        focus: !dialog.pinMode
         z: -1
         Keys.onPressed: event => {
             if (event.key === Qt.Key_Escape) {
@@ -270,6 +261,7 @@ PanelWindow {
                 id: pinInput
                 Layout.fillWidth: true
                 visible: dialog.pinMode
+                takesFocus: dialog.pinMode && !dialog.showRepeat
                 placeholder: Pinentry.prompt
                 echoMode: TextInput.Password
                 onAccepted: dialog.submit()
@@ -279,6 +271,7 @@ PanelWindow {
                 id: repeatInput
                 Layout.fillWidth: true
                 visible: dialog.showRepeat
+                takesFocus: dialog.showRepeat
                 placeholder: dialog.repeatLabel
                 echoMode: TextInput.Password
                 onAccepted: dialog.submit()

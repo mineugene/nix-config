@@ -77,6 +77,10 @@ DesktopPopup {
                     action: "Focus window in direction"
                 }
                 KeyRow {
+                    keys: "Super + Tab"
+                    action: "Focus the previous window"
+                }
+                KeyRow {
                     keys: "Super + Shift + arrows"
                     action: "Move window through layout"
                 }

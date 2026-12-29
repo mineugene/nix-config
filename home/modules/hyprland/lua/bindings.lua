@@ -28,6 +28,12 @@ hl.bind("SUPER + Q", function()
 		hl.dispatch(hl.dsp.window.close())
 	end
 end)
+hl.bind("SUPER + Tab", function()
+	local last = hl.get_last_window()
+	if last then
+		hl.dispatch(hl.dsp.focus({ window = last }))
+	end
+end)
 hl.bind("SUPER + F", hl.dsp.window.fullscreen())
 hl.bind("SUPER + SPACE", hl.dsp.window.float({ action = "toggle" }))
 hl.bind("SUPER + M", hl.dsp.exec_cmd(programs.ui_power))
