@@ -32,6 +32,7 @@ let
             pkgs.bash
             pkgs.bubblewrap
             pkgs.coreutils
+            pkgs.findutils
             pkgs.git
             pkgs.socat
         ];
@@ -41,6 +42,7 @@ let
             PI_SANDBOX_READ_ONLY = newlineList cfg.readOnlyPaths;
             PI_SANDBOX_READ_WRITE = newlineList cfg.readWritePaths;
             PI_SANDBOX_BLOCKED = newlineList cfg.blockedPaths;
+            PI_SANDBOX_THROWAWAY = newlineList cfg.throwawayFiles;
             PI_SANDBOX_PASS_THROUGH = newlineList cfg.environment.passThrough;
             PI_SANDBOX_ENV_SET = lib.concatStringsSep "\n" (
                 lib.mapAttrsToList (name: value: "${name}\t${value}") cfg.environment.set
@@ -63,6 +65,7 @@ let
         cfg.readOnlyPaths
         ++ cfg.readWritePaths
         ++ cfg.blockedPaths
+        ++ cfg.throwawayFiles
         ++ lib.optional (cfg.egress.proxySocket != null) cfg.egress.proxySocket;
 in
 {
@@ -95,8 +98,14 @@ in
 
         blockedPaths = lib.mkOption {
             type = lib.types.listOf lib.types.str;
-            default = defaultBlockedPaths;
-            description = "Host paths hidden from the sandbox and refused when exposed by a mount or working directory.";
+            default = [ ];
+            description = "Host paths hidden from the sandbox and refused when exposed by a mount or working directory. Values add to the built-in list.";
+        };
+
+        throwawayFiles = lib.mkOption {
+            type = lib.types.listOf lib.types.str;
+            default = [ ];
+            description = "Host files copied to the same path in the sandbox. The copy is writable and discarded on exit; the host file is never written. A missing file is skipped.";
         };
 
         environment.passThrough = lib.mkOption {
@@ -146,6 +155,8 @@ in
                 message = "programs.pi-sandbox.command must not be empty.";
             }
         ];
+
+        programs.pi-sandbox.blockedPaths = defaultBlockedPaths;
 
         home.packages = [ launcher ];
     };

@@ -420,8 +420,17 @@ let
         proxyLauncher = piSandboxLauncher (mkPiSandbox {
             egress.proxySocket = "/tmp/pi-sandbox-check/proxy.sock";
         });
+        copyLauncher = piSandboxLauncher (mkPiSandbox {
+            throwawayFiles = [
+                "/tmp/pi-sandbox-check/secrets/auth.json"
+                "/tmp/pi-sandbox-check/secrets/missing.json"
+            ];
+        });
+        blockedCopyLauncher = piSandboxLauncher (mkPiSandbox {
+            throwawayFiles = [ "/tmp/pi-sandbox-check/blocked/secret" ];
+        });
         defaultLauncher = piSandboxLauncher (mkPiSandbox {
-            blockedPaths = (mkPiSandbox { }).config.programs.pi-sandbox.blockedPaths;
+            blockedPaths = [ ];
             readOnlyPaths = [ ];
             readWritePaths = [ ];
         });

@@ -51,13 +51,203 @@ resolve_mount() {
     printf '%s\n' "$resolved"
 }
 
-protect_read_only() {
-    local path=$1
-    if [[ -e $path ]]; then
-        bwrap_args+=(--ro-bind "$path" "$path")
-    else
-        bwrap_args+=(--ro-bind /dev/null "$path")
+is_inside_writable() {
+    local path=$1 root
+    for root in "${writable[@]}"; do
+        [[ $path == "${root%/}"/* ]] && return 0
+    done
+    return 1
+}
+
+is_writable() {
+    local path=$1 root
+    for root in "${writable[@]}"; do
+        [[ $path == "$root" ]] && return 0
+    done
+    is_inside_writable "$path"
+}
+
+# Marks a path read-only and pins each folder above it, because a mount point
+# cannot be renamed. A missing path is created on the host to carry the mount.
+protect_path() {
+    local path=$1 kind=$2 resolved parent root
+    resolved=$(readlink -m -- "$path")
+    if [[ $resolved != "$path" ]] && { is_writable "$path" || is_writable "$resolved"; }; then
+        die "cannot protect $path: it goes through a symlink"
     fi
+    for root in "${writable[@]}"; do
+        if [[ $root == "$resolved"/* ]]; then
+            protected["$root"]=1
+        fi
+    done
+    is_writable "$resolved" || return 0
+    if [[ ! -e $resolved ]]; then
+        if [[ $kind == dir ]]; then
+            mkdir -p -- "$resolved"
+        else
+            mkdir -p -- "${resolved%/*}"
+            : >> "$resolved"
+        fi
+    fi
+    protected["$resolved"]=1
+    parent=${resolved%/*}
+    while is_inside_writable "$parent"; do
+        pins["$parent"]=1
+        parent=${parent%/*}
+    done
+}
+
+protect_includes() {
+    local file=$1 entry target status=0
+    local entries=()
+    [[ -f $file && -z ${seen_includes["$file"]:-} ]] || return 0
+    seen_includes["$file"]=1
+    mapfile -d '' -t entries < <(git config -f "$file" --type=path -z --get-regexp '^include(if\..*)?\.path$')
+    wait $! || status=$?
+    ((status <= 1)) || die "cannot read git configuration: $file"
+    for entry in "${entries[@]}"; do
+        target=${entry#*$'\n'}
+        [[ $target == /* ]] || target="${file%/*}/$target"
+        target=$(realpath -s -m -- "$target")
+        protect_path "$target" file
+        protect_includes "$target"
+    done
+}
+
+protect_worktree_config() {
+    local git_dir=$1 common=$2 enabled
+    enabled=$(git config -f "$common/config" --type=bool --get extensions.worktreeConfig || true)
+    if [[ -e $git_dir/config.worktree || $enabled == true ]]; then
+        protect_path "$git_dir/config.worktree" file
+        protect_includes "$git_dir/config.worktree"
+    fi
+}
+
+protect_git_dir() {
+    local git_dir=$1 common=$1 target linked
+    [[ -z ${seen_git_dirs["$git_dir"]:-} ]] || return 0
+    seen_git_dirs["$git_dir"]=1
+
+    if [[ -f $git_dir/commondir ]]; then
+        read -r target < "$git_dir/commondir" || true
+        [[ $target == /* ]] || target="$git_dir/$target"
+        common=$(readlink -m -- "$target")
+    fi
+
+    if [[ $common != "$git_dir" ]]; then
+        [[ $common == "${git_dir%/worktrees/*}" ]] || die "unexpected commondir in $git_dir"
+        protect_path "$git_dir/commondir" file
+        protect_path "$git_dir/gitdir" file
+        protect_git_dir "$common"
+        protect_worktree_config "$git_dir" "$common"
+        return 0
+    fi
+
+    # Git follows a commondir file in any git directory, so the file must exist
+    # to be mounted read-only. "." names the directory itself.
+    if is_writable "$git_dir/commondir" && [[ ! -e $git_dir/commondir ]]; then
+        printf '.\n' > "$git_dir/commondir"
+    fi
+    protect_path "$git_dir/commondir" file
+    protect_path "$git_dir/config" file
+    protect_path "$git_dir/hooks" dir
+    protect_includes "$git_dir/config"
+    protect_worktree_config "$git_dir" "$git_dir"
+    for linked in "$git_dir"/worktrees/*/; do
+        protect_git_dir "${linked%/}"
+    done
+}
+
+# A relative core.hooksPath starts at the work tree, or at a bare repository.
+protect_hooks_path() {
+    local git_dir=$1 base=$2 value status=0
+    value=$(git --git-dir="$git_dir" config --type=path --get core.hooksPath) || status=$?
+    ((status <= 1)) || die "cannot read git configuration in $git_dir"
+    ((status == 0)) || return 0
+    [[ $value == /* ]] || value="$base/$value"
+    protect_path "$(realpath -s -m -- "$value")" dir
+}
+
+# Handles a .git directory or a .git pointer file.
+protect_dot_git() {
+    local entry=$1 line target git_dir
+    [[ ! -L $entry ]] || die "cannot protect $entry: it is a symlink"
+    if [[ -f $entry ]]; then
+        protect_path "$entry" file
+        read -r line < "$entry" || true
+        [[ $line == "gitdir: "* ]] || return 0
+        target=${line#gitdir: }
+        [[ $target == /* ]] || target="${entry%/*}/$target"
+        git_dir=$(readlink -m -- "$target")
+        target=$(realpath -s -m -- "$target")
+        if [[ $target != "$git_dir" ]] && is_writable "$target"; then
+            die "cannot protect $entry: it points through a symlink"
+        fi
+        if [[ ! -d $git_dir ]]; then
+            ! is_writable "$git_dir" || die "$entry points to a missing git directory"
+            return 0
+        fi
+    elif [[ -f $entry/HEAD ]]; then
+        git_dir=$entry
+    else
+        protect_path "$entry" dir
+        return 0
+    fi
+    protect_git_dir "$git_dir"
+    protect_hooks_path "$git_dir" "${entry%/*}"
+}
+
+# Fills repositories with every .git entry and bare git directory below a path.
+find_repositories() {
+    local root=$1 path dir
+    local found=()
+    repositories=()
+    [[ -d $root ]] || return 0
+    mapfile -d '' -t found < <(find "$root" \
+        \( -type d ! -readable ! -user "$(id -u)" -prune \) -o \
+        \( \( -name .git -o -name HEAD \) -print0 \))
+    wait $! || die "cannot scan $root for git repositories"
+    for path in "${found[@]}"; do
+        if [[ ${path##*/} == .git ]]; then
+            repositories+=("$path")
+            continue
+        fi
+        dir=${path%/HEAD}
+        if [[ ${dir##*/} != .git && -f $path && -d $dir/objects && -d $dir/refs ]]; then
+            repositories+=("$dir")
+        fi
+    done
+}
+
+protect_repositories() {
+    local repository
+    find_repositories "$1"
+    for repository in "${repositories[@]}"; do
+        if [[ ${repository##*/} == .git ]]; then
+            protect_dot_git "$repository"
+            continue
+        fi
+        protect_git_dir "$repository"
+        if [[ $(git config -f "$repository/config" --type=bool --get core.bare || true) == true ]]; then
+            protect_hooks_path "$repository" "$repository"
+        fi
+    done
+}
+
+# A pointer may only bring in a git directory that names this work tree, as
+# linked worktrees and submodules do.
+points_back() {
+    local tree=$1 git_dir=$2 common=$3 back=""
+    if [[ $git_dir != "$common" ]]; then
+        [[ -f $git_dir/gitdir ]] || return 1
+        read -r back < "$git_dir/gitdir" || true
+        [[ $back == /* ]] || back="$git_dir/$back"
+        [[ $(readlink -m -- "$back") == "$tree/.git" ]]
+        return
+    fi
+    back=$(git config -f "$common/config" --get core.worktree) || return 1
+    [[ $back == /* ]] || back="$common/$back"
+    [[ $(readlink -m -- "$back") == "$tree" ]]
 }
 
 rw_requested=()
@@ -90,21 +280,22 @@ load_lines configured_ro PI_SANDBOX_READ_ONLY
 load_lines configured_rw PI_SANDBOX_READ_WRITE
 load_lines blocked_paths_input PI_SANDBOX_BLOCKED
 load_lines pass_through PI_SANDBOX_PASS_THROUGH
+load_lines throwaway_files PI_SANDBOX_THROWAWAY
 
 blocked_paths=()
 for blocked in "${blocked_paths_input[@]}"; do
     blocked_paths+=("$(absolute_path "$blocked")")
 done
 
+unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR
+
 cwd=$(readlink -m -- "$PWD")
 refuse_blocked "working directory" "$cwd"
 
-repo_root=""
-git_common=""
-if repo_root_raw=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null); then
-    repo_root=$(readlink -m -- "$repo_root_raw")
-    refuse_blocked "repository root" "$repo_root"
-    git_common=$(git -C "$cwd" rev-parse --path-format=absolute --git-common-dir 2>/dev/null || true)
+primary=$cwd
+if repo_root=$(git -C "$cwd" rev-parse --show-toplevel 2>/dev/null); then
+    primary=$(readlink -m -- "$repo_root")
+    refuse_blocked "repository root" "$primary"
 fi
 
 ro_paths=()
@@ -113,10 +304,64 @@ for path in "${configured_ro[@]}" "${ro_requested[@]}"; do
     ro_paths+=("$(resolve_mount "read-only path" "$path")")
 done
 
+# Paths named at launch; configured paths may hold repositories.
+launch_paths=("$primary")
+for path in "${rw_requested[@]}"; do
+    launch_paths+=("$(resolve_mount "read-write path" "$path")")
+done
+
 rw_paths=()
-for path in "${configured_rw[@]}" "${rw_requested[@]}"; do
+for path in "${configured_rw[@]}"; do
     [[ -n $path ]] || continue
     rw_paths+=("$(resolve_mount "read-write path" "$path")")
+done
+rw_paths+=("${launch_paths[@]:1}")
+
+writable=("$primary" "${rw_paths[@]}")
+declare -A pins=() protected=() seen_git_dirs=() seen_includes=()
+repositories=()
+shopt -s nullglob dotglob
+
+enclosing_git_dirs=()
+enclosing_trees=()
+external_git_dirs=()
+for root in "${writable[@]}"; do
+    dir=$root
+    [[ -d $dir ]] || dir=${dir%/*}
+    if git_dir=$(git -C "$dir" rev-parse --path-format=absolute --git-dir 2>/dev/null); then
+        common=$(git -C "$dir" rev-parse --path-format=absolute --git-common-dir)
+        tree=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null || true)
+        enclosing_git_dirs+=("$git_dir")
+        enclosing_trees+=("$tree")
+        if [[ $tree == "$root" && -f $tree/.git ]] && ! is_writable "$common"; then
+            points_back "$tree" "$git_dir" "$common" ||
+                die "$tree/.git names a git directory that does not point back: $git_dir"
+            refuse_blocked "git directory" "$common"
+            external_git_dirs+=("$common")
+        fi
+        continue
+    fi
+    for path in "${launch_paths[@]}"; do
+        [[ $path == "$root" ]] || continue
+        find_repositories "$root"
+        ((${#repositories[@]} == 0)) ||
+            die "$root is not a repository but contains a git repository: ${repositories[0]}"
+    done
+done
+writable+=("${external_git_dirs[@]}")
+
+for index in "${!enclosing_git_dirs[@]}"; do
+    git_dir=${enclosing_git_dirs[index]}
+    tree=${enclosing_trees[index]}
+    protect_git_dir "$git_dir"
+    [[ -n $tree ]] || continue
+    protect_hooks_path "$git_dir" "$tree"
+    if [[ -f $tree/.git ]]; then
+        protect_path "$tree/.git" file
+    fi
+done
+for root in "${writable[@]}"; do
+    protect_repositories "$root"
 done
 
 bwrap_args=(
@@ -137,30 +382,41 @@ for path in /etc/passwd /etc/group /etc/ssl /etc/ca-certificates /etc/resolv.con
     fi
 done
 
-if [[ -n $repo_root ]]; then
-    bwrap_args+=(--bind "$repo_root" "$repo_root")
-    [[ -n $git_common ]] || git_common="$repo_root/.git"
-    protect_read_only "$git_common/config"
-    protect_read_only "$git_common/hooks"
-    hooks_path=$(git -C "$cwd" config --get core.hooksPath 2>/dev/null || true)
-    if [[ -n $hooks_path ]]; then
-        if [[ $hooks_path != /* ]]; then
-            hooks_path="$repo_root/$hooks_path"
-        fi
-        hooks_path=$(readlink -m -- "$hooks_path")
-        if [[ $hooks_path == "$repo_root"/* ]]; then
-            protect_read_only "$hooks_path"
-        fi
-    fi
-else
-    bwrap_args+=(--bind "$cwd" "$cwd")
-fi
-
-for path in "${rw_paths[@]}"; do
+for path in "${external_git_dirs[@]}" "$primary" "${rw_paths[@]}"; do
     bwrap_args+=(--bind "$path" "$path")
 done
+# Sorted order mounts a folder before anything below it.
+if ((${#pins[@]})); then
+    mapfile -d '' -t sorted < <(printf '%s\0' "${!pins[@]}" | LC_ALL=C sort -z)
+    for path in "${sorted[@]}"; do
+        [[ -n ${protected["$path"]:-} ]] || bwrap_args+=(--bind "$path" "$path")
+    done
+fi
 for path in "${ro_paths[@]}"; do
     bwrap_args+=(--ro-bind "$path" "$path")
+done
+if ((${#protected[@]})); then
+    mapfile -d '' -t sorted < <(printf '%s\0' "${!protected[@]}" | LC_ALL=C sort -z)
+    for path in "${sorted[@]}"; do
+        bwrap_args+=(--ro-bind "$path" "$path")
+    done
+fi
+
+# A copy lands in the sandbox's own temporary filesystem, never under a mount.
+mounted=(/nix/store /etc "${writable[@]}" "${ro_paths[@]}")
+for path in "${throwaway_files[@]}"; do
+    [[ -n $path ]] || continue
+    destination=$(realpath -s -m -- "$path")
+    source_file=$(readlink -m -- "$path")
+    refuse_blocked "throwaway file" "$destination"
+    refuse_blocked "throwaway file" "$source_file"
+    for mount in "${mounted[@]}"; do
+        ! path_overlaps "$destination" "$mount" || die "throwaway file $path overlaps mount $mount"
+    done
+    [[ -e $source_file ]] || continue
+    [[ -f $source_file ]] || die "throwaway file is not a regular file: $path"
+    exec {descriptor}< "$source_file"
+    bwrap_args+=(--perms 0600 --file "$descriptor" "$destination")
 done
 
 proxy_socket=${PI_SANDBOX_PROXY_SOCKET:-}

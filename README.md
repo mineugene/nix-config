@@ -184,7 +184,8 @@ The Pi sandbox launcher options belong to `programs.pi-sandbox` after importing 
 | `programs.pi-sandbox.packages`                  | Packages whose binaries are added to the sandbox PATH                                                                     |
 | `programs.pi-sandbox.readOnlyPaths`             | Host paths mounted read-only at the same path                                                                             |
 | `programs.pi-sandbox.readWritePaths`            | Host paths mounted read-write at the same path                                                                            |
-| `programs.pi-sandbox.blockedPaths`              | Host paths hidden from the sandbox and refused when exposed                                                               |
+| `programs.pi-sandbox.blockedPaths`              | Hidden and refused host paths, added to the built-in list                                                                 |
+| `programs.pi-sandbox.throwawayFiles`            | Host files copied in as writable copies that are discarded on exit                                                        |
 | `programs.pi-sandbox.environment.passThrough`   | Host environment variable names copied into the sandbox                                                                   |
 | `programs.pi-sandbox.environment.set`           | Environment variables set inside the sandbox                                                                              |
 | `programs.pi-sandbox.egress.proxySocket`        | Host Unix socket for the egress proxy; unset keeps the sandbox offline                                                    |
@@ -195,6 +196,19 @@ The Pi sandbox launcher options belong to `programs.pi-sandbox` after importing 
 | `programs.pi-coding-agent.pidevSettings`        | Declared values written into `pidev.json`                                                                                 |
 | `programs.azure-artifacts-credprovider.enable`  | Install the Azure Artifacts credential provider                                                                           |
 | `programs.azure-artifacts-credprovider.package` | Credential provider package                                                                                               |
+
+### Pi sandbox Git protection
+
+Git configuration and hooks are read-only in every writable repository, including submodules, linked worktrees, nested repositories, and bare repositories. The folders above them cannot be renamed or removed. A folder that is not a repository but contains one cannot be the working directory or a `-w` path.
+
+To mount these read-only, the launcher creates missing `hooks` directories, included configuration files, and `commondir` files (containing `.`) on the host. Commands that write Git configuration, such as `git remote add`, fail inside the sandbox.
+
+The sandbox does not protect the following. Do not run Git on them from the host without reviewing them first.
+
+- Repositories, submodules, and linked worktrees created during a session.
+- A rebase that the sandbox left unfinished.
+
+Other repository files stay writable, so running them on the host runs whatever the sandbox wrote.
 
 ## Packages and overlay
 

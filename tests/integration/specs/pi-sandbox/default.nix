@@ -3,6 +3,8 @@
     launcher,
     proxyLauncher,
     defaultLauncher,
+    copyLauncher,
+    blockedCopyLauncher,
 }:
 pkgs.runCommandLocal "pi-sandbox-check" {
     nativeBuildInputs = [
@@ -16,5 +18,7 @@ pkgs.runCommandLocal "pi-sandbox-check" {
         launcher
         proxyLauncher
         defaultLauncher
+        copyLauncher
+        blockedCopyLauncher
         ;
 } (builtins.readFile ./pi-sandbox.sh)
