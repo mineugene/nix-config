@@ -196,6 +196,19 @@ The Pi sandbox launcher options belong to `programs.pi-sandbox` after importing 
 | `programs.azure-artifacts-credprovider.enable`  | Install the Azure Artifacts credential provider                                                                           |
 | `programs.azure-artifacts-credprovider.package` | Credential provider package                                                                                               |
 
+### Pi sandbox Git protection
+
+Git configuration and hooks are read-only in every writable repository, including submodules, linked worktrees, nested repositories, and bare repositories. The folders above them cannot be renamed or removed. A folder that is not a repository but contains one cannot be the working directory or a `-w` path.
+
+To mount these read-only, the launcher creates missing `hooks` directories, included configuration files, and `commondir` files (containing `.`) on the host. Commands that write Git configuration, such as `git remote add`, fail inside the sandbox.
+
+The sandbox does not protect the following. Do not run Git on them from the host without reviewing them first.
+
+- Repositories, submodules, and linked worktrees created during a session.
+- A rebase that the sandbox left unfinished.
+
+Other repository files stay writable, so running them on the host runs whatever the sandbox wrote.
+
 ## Packages and overlay
 
 `packages.x86_64-linux` exports `gitleaks`, `iosevka-ss04`, and `yubikey-touch-detector`. `overlays.default` additionally provides the Azure CLI, `bottom`, the .NET global tools, the Iosevka fonts, Graphify, and the patched `pi-coding-agent`.

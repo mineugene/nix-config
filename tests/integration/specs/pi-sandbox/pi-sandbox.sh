@@ -96,13 +96,263 @@ run "$root/repo/sub" "$launcher" -- -c '
 '
 git -C "$root/repo" log --oneline | grep -q inside || fail "commit inside sandbox missing"
 
-# Linked worktree shares the protected git common directory.
-git -C "$root/repo" worktree add -q "$root/worktree" -b worktree
-run "$root/worktree" "$launcher" -- -c '
-    set -eu
-    printf wt > new-file
-    if printf bad >> /tmp/pi-sandbox-check/repo/.git/config 2>/dev/null; then exit 1; fi
-'
+# Git protection. Every case runs, so one run lists every failing case.
+failed_cases=()
+run_case() {
+    local status
+    set +e
+    (
+        set -e
+        "$1"
+    ) > "$root/case.out" 2>&1
+    status=$?
+    set -e
+    if ((status != 0)); then
+        printf 'FAIL %s\n' "$1"
+        cat "$root/case.out"
+        failed_cases+=("$1")
+    fi
+}
+
+new_repo() {
+    local dir=$1
+    git init -q "$dir"
+    git -C "$dir" config user.email check@example.invalid
+    git -C "$dir" config user.name Check
+    git -C "$dir" config commit.gpgsign false
+    printf 'tracked\n' > "$dir/README"
+    git -C "$dir" add README
+    git -C "$dir" commit -q -m init
+}
+
+expect_refusal() {
+    local message=$1
+    shift
+    expect_fail "$@"
+    grep -qF -- "$message" "$root/fail.out" || {
+        cat "$root/fail.out"
+        return 1
+    }
+}
+
+# Runs a script with `bash -e` inside the sandbox, starting in the given folder.
+# Extra arguments before the folder go to the launcher.
+inside() {
+    local script=${*: -1} dir=${*: -2:1}
+    run "$dir" "$launcher" "${@:1:$#-2}" -- -c "set -e
+        denied() { if (eval \"\$1\") 2>/dev/null; then echo \"allowed: \$1\"; exit 1; fi; }
+        $script"
+}
+
+case_git_dir_cannot_be_renamed() {
+    local repo=$root/cases/rename
+    new_repo "$repo"
+    inside "$repo" '
+        denied "mv .git .git.old"
+        printf change >> README
+        git commit -qam inside
+    '
+}
+
+case_commondir_cannot_redirect_git() {
+    local repo=$root/cases/commondir
+    new_repo "$repo"
+    inside "$repo" '
+        denied "printf ../evil > .git/commondir"
+        denied "rm .git/commondir"
+    '
+    git -C "$repo" commit -q --allow-empty -m host
+}
+
+case_writable_current_repository_stays_protected() {
+    local repo=$root/cases/rw-current
+    new_repo "$repo"
+    inside -w "$repo" "$repo" '
+        denied "printf bad >> .git/config"
+        denied "touch .git/hooks/pre-commit"
+    '
+}
+
+case_writable_other_repository_is_protected() {
+    local repo=$root/cases/rw-main other=$root/cases/rw-other
+    new_repo "$repo"
+    new_repo "$other"
+    inside -w "$other" "$repo" "
+        cd $other
+        denied 'printf bad >> .git/config'
+        denied 'touch .git/hooks/pre-commit'
+        denied 'mv .git .git.old'
+        git commit -q --allow-empty -m inside
+    "
+}
+
+case_writable_git_subdirectory_is_protected() {
+    local repo=$root/cases/rw-gitdir
+    new_repo "$repo"
+    inside -w "$repo/.git" "$repo" '
+        denied "printf bad >> .git/config"
+        denied "touch .git/hooks/pre-commit"
+    '
+}
+
+case_folder_containing_repositories_is_refused() {
+    local parent=$root/cases/parent plain=$root/cases/plain
+    mkdir -p "$parent" "$plain"
+    new_repo "$parent/child"
+    expect_refusal "contains a git repository" run "$parent" "$launcher" -- -c true
+    expect_refusal "contains a git repository" run "$plain" "$launcher" -w "$parent" -- -c true
+}
+
+case_configured_path_repositories_are_protected() {
+    local repo=$root/cases/configured nested=$root/rw/nested bare=$root/rw/bare.git
+    new_repo "$repo"
+    new_repo "$nested"
+    git init -q --bare "$bare"
+    inside "$repo" "
+        denied 'printf bad >> $nested/.git/config'
+        denied 'mv $nested ${nested}.old'
+        denied 'printf bad >> $bare/config'
+        denied 'touch $bare/hooks/pre-commit'
+        git -C $nested commit -q --allow-empty -m inside
+    "
+    test "$(git -C "$bare" rev-parse --is-bare-repository)" = true
+}
+
+case_linked_worktree_works_and_is_protected() {
+    local main=$root/cases/wt-main tree=$root/cases/wt-tree
+    new_repo "$main"
+    git -C "$main" worktree add -q "$tree" -b wt
+    inside "$tree" "
+        printf wt > new-file
+        git add new-file
+        git commit -qm inside
+        denied 'printf \"gitdir: /tmp\" > .git'
+        denied 'rm .git'
+        denied 'printf bad >> $main/.git/config'
+        denied 'touch $main/.git/hooks/pre-commit'
+        denied 'printf ../evil > $main/.git/worktrees/wt-tree/commondir'
+    "
+    git -C "$main" log --oneline wt | grep -q inside
+}
+
+case_worktree_of_writable_repository_is_protected() {
+    local main=$root/cases/wt-own
+    new_repo "$main"
+    git -C "$main" worktree add -q "$main/trees/a" -b a
+    inside "$main" '
+        denied "printf ../evil > .git/worktrees/a/commondir"
+        denied "mv .git/worktrees .git/old"
+        denied "rm trees/a/.git"
+        denied "mv trees trees.old"
+    '
+}
+
+case_forged_git_pointer_is_refused() {
+    local repo=$root/cases/forge-target folder=$root/cases/forged
+    new_repo "$repo"
+    mkdir -p "$folder"
+    printf 'gitdir: %s/.git\n' "$repo" > "$folder/.git"
+    expect_refusal "does not point back" run "$folder" "$launcher" -- -c true
+}
+
+case_worktree_config_is_protected() {
+    local repo=$root/cases/wtconfig
+    new_repo "$repo"
+    git -C "$repo" config extensions.worktreeConfig true
+    inside "$repo" '
+        denied "printf bad >> .git/config.worktree"
+    '
+}
+
+case_submodule_config_and_hooks_are_protected() {
+    local super=$root/cases/super lib=$root/cases/lib
+    new_repo "$lib"
+    new_repo "$super"
+    git -C "$super" -c protocol.file.allow=always submodule add -q "$lib" deps/sub
+    git -C "$super" commit -qm sub
+    git -C "$super/deps/sub" config user.email check@example.invalid
+    git -C "$super/deps/sub" config user.name Check
+    inside "$super" '
+        denied "printf bad >> .git/modules/deps/sub/config"
+        denied "touch .git/modules/deps/sub/hooks/pre-commit"
+        denied "mv .git/modules .git/old"
+        denied "mv .git/modules/deps .git/modules/old"
+        denied "printf \"gitdir: /tmp\" > deps/sub/.git"
+        denied "mv deps old"
+    '
+    inside "$super/deps/sub" '
+        git commit -q --allow-empty -m inside
+        denied "rm .git"
+        denied "printf bad >> \"$(git rev-parse --git-common-dir)/config\""
+    '
+}
+
+case_hooks_path_parents_cannot_be_renamed() {
+    local repo=$root/cases/hookspath
+    new_repo "$repo"
+    mkdir -p "$repo/tools/hooks"
+    git -C "$repo" config core.hooksPath tools/hooks
+    inside "$repo" '
+        denied "touch tools/hooks/pre-commit"
+        denied "mv tools tools.old"
+    '
+}
+
+case_missing_hooks_path_cannot_be_created() {
+    local repo=$root/cases/hooks-missing
+    new_repo "$repo"
+    git -C "$repo" config core.hooksPath missing/hooks
+    inside "$repo" '
+        denied "touch missing/hooks/pre-commit"
+        denied "mv missing old"
+    '
+    test -d "$repo/missing/hooks"
+}
+
+case_symlinked_hooks_are_refused() {
+    local repo=$root/cases/hooks-link
+    new_repo "$repo"
+    mkdir -p "$repo/scripts"
+    ln -s scripts "$repo/hooks-link"
+    git -C "$repo" config core.hooksPath hooks-link
+    expect_refusal "symlink" run "$repo" "$launcher" -- -c true
+    git -C "$repo" config --unset core.hooksPath
+    rm -rf "$repo/.git/hooks"
+    ln -s ../scripts "$repo/.git/hooks"
+    expect_refusal "symlink" run "$repo" "$launcher" -- -c true
+}
+
+case_included_config_is_protected() {
+    local repo=$root/cases/include
+    new_repo "$repo"
+    printf '[core]\n' > "$repo/shared.gitconfig"
+    git -C "$repo" config include.path ../shared.gitconfig
+    inside "$repo" '
+        denied "printf bad >> shared.gitconfig"
+        denied "rm shared.gitconfig"
+    '
+}
+
+case_nested_repository_is_protected() {
+    local repo=$root/cases/nested
+    new_repo "$repo"
+    new_repo "$repo/vendor/lib"
+    inside "$repo" '
+        denied "printf bad >> vendor/lib/.git/config"
+        denied "mv vendor old"
+        denied "mv vendor/lib vendor/old"
+        git -C vendor/lib commit -q --allow-empty -m inside
+    '
+}
+
+cases_run=0
+while read -r _ _ name; do
+    [[ $name == case_* ]] || continue
+    run_case "$name"
+    cases_run=$((cases_run + 1))
+done < <(declare -F)
+((cases_run > 0)) || fail "no git protection case ran"
+((${#failed_cases[@]} == 0)) || fail "${failed_cases[*]}"
 
 # Network isolation: no host interfaces without proxy.
 run "$root/repo" "$launcher" -- -c '

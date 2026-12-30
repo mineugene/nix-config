@@ -32,6 +32,7 @@ let
             pkgs.bash
             pkgs.bubblewrap
             pkgs.coreutils
+            pkgs.findutils
             pkgs.git
             pkgs.socat
         ];
