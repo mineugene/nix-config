@@ -352,6 +352,44 @@ case_blocked_paths_add_to_defaults() {
     expect_refusal "exposes blocked path" run "$repo" "$launcher" -w "$root/blocked" -- -c true
 }
 
+# The configured path is a symlink, so a descriptor left open on the host file
+# is distinguishable from the sandbox copy.
+mkdir -p "$root/secrets"
+printf 'original' > "$root/secrets/host-auth.json"
+ln -s host-auth.json "$root/secrets/auth.json"
+
+case_throwaway_file_is_writable_and_discarded() {
+    local repo=$root/cases/throwaway
+    new_repo "$repo"
+    run "$repo" "$copyLauncher" -- -c '
+        set -e
+        auth=/tmp/pi-sandbox-check/secrets/auth.json
+        test ! -L "$auth"
+        test "$(cat "$auth")" = original
+        test "$(stat -c %a "$auth")" = 600
+        for descriptor in /proc/[0-9]*/fd/*; do
+            case $(readlink "$descriptor" || true) in *host-auth.json*) exit 1 ;; esac
+        done
+        printf rewritten > "$auth"
+        mkdir "$auth.lock"
+        printf replaced > "$auth.tmp"
+        mv "$auth.tmp" "$auth"
+        test "$(cat "$auth")" = replaced
+        test ! -e /tmp/pi-sandbox-check/secrets/missing.json
+    '
+    test "$(cat "$root/secrets/host-auth.json")" = original
+    test -L "$root/secrets/auth.json"
+    test ! -e "$root/secrets/auth.json.lock"
+}
+
+case_throwaway_file_under_a_mount_or_blocked_path_is_refused() {
+    local repo=$root/cases/throwaway-refused
+    new_repo "$repo"
+    expect_refusal "overlaps mount" run "$root/secrets" "$copyLauncher" -- -c true
+    expect_refusal "overlaps mount" run "$repo" "$copyLauncher" -w "$root/secrets" -- -c true
+    expect_refusal "exposes blocked path" run "$repo" "$blockedCopyLauncher" -- -c true
+}
+
 cases_run=0
 while read -r _ _ name; do
     [[ $name == case_* ]] || continue

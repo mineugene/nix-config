@@ -280,6 +280,7 @@ load_lines configured_ro PI_SANDBOX_READ_ONLY
 load_lines configured_rw PI_SANDBOX_READ_WRITE
 load_lines blocked_paths_input PI_SANDBOX_BLOCKED
 load_lines pass_through PI_SANDBOX_PASS_THROUGH
+load_lines throwaway_files PI_SANDBOX_THROWAWAY
 
 blocked_paths=()
 for blocked in "${blocked_paths_input[@]}"; do
@@ -400,6 +401,23 @@ if ((${#protected[@]})); then
         bwrap_args+=(--ro-bind "$path" "$path")
     done
 fi
+
+# A copy lands in the sandbox's own temporary filesystem, never under a mount.
+mounted=(/nix/store /etc "${writable[@]}" "${ro_paths[@]}")
+for path in "${throwaway_files[@]}"; do
+    [[ -n $path ]] || continue
+    destination=$(realpath -s -m -- "$path")
+    source_file=$(readlink -m -- "$path")
+    refuse_blocked "throwaway file" "$destination"
+    refuse_blocked "throwaway file" "$source_file"
+    for mount in "${mounted[@]}"; do
+        ! path_overlaps "$destination" "$mount" || die "throwaway file $path overlaps mount $mount"
+    done
+    [[ -e $source_file ]] || continue
+    [[ -f $source_file ]] || die "throwaway file is not a regular file: $path"
+    exec {descriptor}< "$source_file"
+    bwrap_args+=(--perms 0600 --file "$descriptor" "$destination")
+done
 
 proxy_socket=${PI_SANDBOX_PROXY_SOCKET:-}
 if [[ -n $proxy_socket ]]; then
