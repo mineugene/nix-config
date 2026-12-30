@@ -421,7 +421,7 @@ let
             egress.proxySocket = "/tmp/pi-sandbox-check/proxy.sock";
         });
         defaultLauncher = piSandboxLauncher (mkPiSandbox {
-            blockedPaths = (mkPiSandbox { }).config.programs.pi-sandbox.blockedPaths;
+            blockedPaths = [ ];
             readOnlyPaths = [ ];
             readWritePaths = [ ];
         });

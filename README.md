@@ -184,7 +184,7 @@ The Pi sandbox launcher options belong to `programs.pi-sandbox` after importing 
 | `programs.pi-sandbox.packages`                  | Packages whose binaries are added to the sandbox PATH                                                                     |
 | `programs.pi-sandbox.readOnlyPaths`             | Host paths mounted read-only at the same path                                                                             |
 | `programs.pi-sandbox.readWritePaths`            | Host paths mounted read-write at the same path                                                                            |
-| `programs.pi-sandbox.blockedPaths`              | Host paths hidden from the sandbox and refused when exposed                                                               |
+| `programs.pi-sandbox.blockedPaths`              | Hidden and refused host paths, added to the built-in list                                                                 |
 | `programs.pi-sandbox.environment.passThrough`   | Host environment variable names copied into the sandbox                                                                   |
 | `programs.pi-sandbox.environment.set`           | Environment variables set inside the sandbox                                                                              |
 | `programs.pi-sandbox.egress.proxySocket`        | Host Unix socket for the egress proxy; unset keeps the sandbox offline                                                    |

@@ -345,6 +345,13 @@ case_nested_repository_is_protected() {
     '
 }
 
+case_blocked_paths_add_to_defaults() {
+    local repo=$root/cases/blocked
+    new_repo "$repo"
+    expect_refusal "exposes blocked path" run "$repo" "$launcher" -w /home/pi-sandbox-check/.gnupg -- -c true
+    expect_refusal "exposes blocked path" run "$repo" "$launcher" -w "$root/blocked" -- -c true
+}
+
 cases_run=0
 while read -r _ _ name; do
     [[ $name == case_* ]] || continue

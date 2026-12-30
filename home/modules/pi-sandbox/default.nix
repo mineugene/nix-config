@@ -96,8 +96,8 @@ in
 
         blockedPaths = lib.mkOption {
             type = lib.types.listOf lib.types.str;
-            default = defaultBlockedPaths;
-            description = "Host paths hidden from the sandbox and refused when exposed by a mount or working directory.";
+            default = [ ];
+            description = "Host paths hidden from the sandbox and refused when exposed by a mount or working directory. Values add to the built-in list.";
         };
 
         environment.passThrough = lib.mkOption {
@@ -147,6 +147,8 @@ in
                 message = "programs.pi-sandbox.command must not be empty.";
             }
         ];
+
+        programs.pi-sandbox.blockedPaths = defaultBlockedPaths;
 
         home.packages = [ launcher ];
     };
