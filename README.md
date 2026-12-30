@@ -118,6 +118,7 @@ nixpkgs.overlays = [ nix-config.overlays.default ];
 | `nixfmt`                       | `nixfmt` formatting configuration                                              |
 | `nodejs`                       | Node.js, TypeScript language server, and JavaScript debugger                   |
 | `pi`                           | `pi-coding-agent` configuration and declared Pi settings                       |
+| `pi-sandbox`                   | Bubblewrap Pi launcher with declared mounts and isolated networking            |
 | `python`                       | Python 3.11/3.14, debugpy, and uv                                              |
 | `rsync`                        | `rsync` and its default flags                                                  |
 | `rtk`                          | `rtk` with telemetry disabled and Codex hooks                                  |
@@ -154,6 +155,8 @@ nixpkgs.overlays = [ nix-config.overlays.default ];
 
 The desktop options belong to `homeModules.hyprland`. The autologin and session-lock options belong to their NixOS modules.
 
+The Pi sandbox launcher options belong to `programs.pi-sandbox` after importing `homeModules.pi-sandbox`.
+
 | Option                                          | Purpose                                                                                                                   |
 | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
 | `mine.desktop.display.monitors`                 | Hardware-verified monitor rules: `output`, `width`, `height`, `refreshHz`, `scale`, `cm`, and SDR-in-HDR luminance values |
@@ -176,6 +179,16 @@ The desktop options belong to `homeModules.hyprland`. The autologin and session-
 | `mine.sessionLock.yubikey.enable`               | Enable YubiKey FIDO2 unlock for the session lock                                                                          |
 | `mine.sessionLock.yubikey.authFile`             | pam_u2f mapping file readable by the logged-in user                                                                       |
 | `mine.sessionLock.yubikey.origin`               | pam_u2f relying party shared with enrollment                                                                              |
+| `programs.pi-sandbox.enable`                    | Install the Pi sandbox launcher                                                                                           |
+| `programs.pi-sandbox.command`                   | Command argv run inside the sandbox                                                                                       |
+| `programs.pi-sandbox.packages`                  | Packages whose binaries are added to the sandbox PATH                                                                     |
+| `programs.pi-sandbox.readOnlyPaths`             | Host paths mounted read-only at the same path                                                                             |
+| `programs.pi-sandbox.readWritePaths`            | Host paths mounted read-write at the same path                                                                            |
+| `programs.pi-sandbox.blockedPaths`              | Host paths hidden from the sandbox and refused when exposed                                                               |
+| `programs.pi-sandbox.environment.passThrough`   | Host environment variable names copied into the sandbox                                                                   |
+| `programs.pi-sandbox.environment.set`           | Environment variables set inside the sandbox                                                                              |
+| `programs.pi-sandbox.egress.proxySocket`        | Host Unix socket for the egress proxy; unset keeps the sandbox offline                                                    |
+| `programs.pi-sandbox.egress.proxyPort`          | Sandbox loopback port forwarded to the egress proxy socket                                                                |
 | `programs.graphify.enable`                      | Install Graphify in an isolated Python environment                                                                        |
 | `programs.graphify.package`                     | Graphify package and optional dependencies                                                                                |
 | `programs.graphify.piGuard.enable`              | Link the Pi guard extension for one-time registration                                                                     |

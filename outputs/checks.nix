@@ -373,6 +373,59 @@ let
         shellConfig = hyprlandModuleConfiguration.config.xdg.configFile."quickshell/desktop".source;
         waitHelpers = ../tests/utility/wait.sh;
     };
+
+    mkPiSandbox =
+        extra:
+        mkModuleFixture "pi-sandbox-check" [
+            publicHomeModules.pi-sandbox
+            {
+                programs.pi-sandbox = {
+                    enable = true;
+                    command = [
+                        "bash"
+                        "-c"
+                    ];
+                    packages = [
+                        pkgs.bash
+                        pkgs.busybox
+                        pkgs.coreutils
+                        pkgs.git
+                        pkgs.gnugrep
+                    ];
+                    readOnlyPaths = [ "/tmp/pi-sandbox-check/ro" ];
+                    readWritePaths = [ "/tmp/pi-sandbox-check/rw" ];
+                    blockedPaths = [
+                        "/home/pi-sandbox-check/.ssh"
+                        "/run/secrets"
+                        "/tmp/pi-sandbox-check/blocked"
+                        "/tmp/pi-sandbox-check/ro-blocked"
+                    ];
+                    environment.set.PI_SANDBOX_SET = "set-value";
+                }
+                // extra;
+            }
+        ];
+    piSandboxLauncher =
+        configuration:
+        nixpkgs.lib.getExe (
+            builtins.head (
+                builtins.filter (
+                    package: nixpkgs.lib.getName package == "pi-sandbox"
+                ) configuration.config.home.packages
+            )
+        );
+    piSandboxCheck = import ../tests/integration/specs/pi-sandbox {
+        inherit pkgs;
+        launcher = piSandboxLauncher (mkPiSandbox { });
+        proxyLauncher = piSandboxLauncher (mkPiSandbox {
+            egress.proxySocket = "/tmp/pi-sandbox-check/proxy.sock";
+        });
+        defaultLauncher = piSandboxLauncher (mkPiSandbox {
+            blockedPaths = (mkPiSandbox { }).config.programs.pi-sandbox.blockedPaths;
+            readOnlyPaths = [ ];
+            readWritePaths = [ ];
+        });
+    };
 in
 let
     checks = {
@@ -389,6 +442,7 @@ let
         git-scripts = gitScriptsCheck;
         graphify = graphifyCheck;
         pi-settings = import ../tests/unit/specs/pi-settings { inherit pkgs; };
+        pi-sandbox = piSandboxCheck;
         source-helpers = import ../tests/unit/specs/source-helpers { inherit pkgs; };
         yubikey-touch-notify = yubikeyTouchNotifyCheck;
         hypridle = hypridleCheck;

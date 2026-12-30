@@ -34,6 +34,7 @@ let
         neovim = ../home/modules/neovim;
         nixfmt = ../home/modules/nixfmt;
         nodejs = ../home/modules/nodejs;
+        pi-sandbox = ../home/modules/pi-sandbox;
         python = ../home/modules/python;
         rsync = ../home/modules/rsync;
         rtk = ../home/modules/rtk;
