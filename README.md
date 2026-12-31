@@ -231,7 +231,7 @@ Import `homeModules.pi-sandbox` in the Home Manager profile, then declare person
 
 Git configuration and hooks are read-only in every writable repository, including submodules, linked worktrees, nested repositories, and bare repositories. The folders above them cannot be renamed or removed. A folder that is not a repository but contains one cannot be the working directory or a `-w` path.
 
-To mount these read-only, the launcher creates missing `hooks` directories, included configuration files, and `commondir` files (containing `.`) on the host. Commands that write Git configuration, such as `git remote add`, fail inside the sandbox.
+To mount these read-only, the launcher may create missing protection entries on the host. Commands that write Git configuration, such as `git remote add`, fail inside the sandbox.
 
 The sandbox does not protect the following. Do not run Git on them from the host without reviewing them first.
 
