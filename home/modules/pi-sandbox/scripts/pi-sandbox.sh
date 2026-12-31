@@ -144,9 +144,13 @@ protect_git_dir() {
     fi
 
     # Git follows a commondir file in any git directory, so the file must exist
-    # to be mounted read-only. "." names the directory itself.
-    if is_writable "$git_dir/commondir" && [[ ! -e $git_dir/commondir ]]; then
-        printf '.\n' > "$git_dir/commondir"
+    # to be mounted read-only. An absolute path names this directory itself;
+    # libgit2 rejects "." here and cannot open the repository.
+    if is_writable "$git_dir/commondir" && [[ ! -L $git_dir/commondir ]]; then
+        if [[ ! -e $git_dir/commondir ]] ||
+            [[ $common == "$git_dir" && $(<"$git_dir/commondir") != "$git_dir" ]]; then
+            printf '%s\n' "$git_dir" > "$git_dir/commondir"
+        fi
     fi
     protect_path "$git_dir/commondir" file
     protect_path "$git_dir/config" file

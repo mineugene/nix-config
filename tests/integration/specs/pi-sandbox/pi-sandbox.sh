@@ -161,7 +161,21 @@ case_commondir_cannot_redirect_git() {
         denied "printf ../evil > .git/commondir"
         denied "rm .git/commondir"
     '
+    test "$(cat "$repo/.git/commondir")" = "$repo/.git" ||
+        fail "commondir must name git directory by absolute path"
     git -C "$repo" commit -q --allow-empty -m host
+}
+
+case_dot_commondir_is_repaired() {
+    local repo=$root/cases/commondir-dot
+    new_repo "$repo"
+    printf '.\n' > "$repo/.git/commondir"
+    inside "$repo" '
+        denied "printf ../evil > .git/commondir"
+        denied "rm .git/commondir"
+    '
+    test "$(cat "$repo/.git/commondir")" = "$repo/.git" ||
+        fail "stale dot commondir must be rewritten to absolute path"
 }
 
 case_writable_current_repository_stays_protected() {
