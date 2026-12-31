@@ -197,6 +197,36 @@ The Pi sandbox launcher options belong to `programs.pi-sandbox` after importing 
 | `programs.azure-artifacts-credprovider.enable`  | Install the Azure Artifacts credential provider                                                                           |
 | `programs.azure-artifacts-credprovider.package` | Credential provider package                                                                                               |
 
+### Using the Pi sandbox from a private flake
+
+Import `homeModules.pi-sandbox` in the Home Manager profile, then declare personal paths and environment policy in your private flake. Example:
+
+```nix
+{ inputs, ... }:
+{
+    imports = [ inputs.public.homeModules.pi-sandbox ];
+
+    programs.pi-sandbox = {
+        enable = true;
+        blockedPaths = [
+            "/run/secrets"
+            "/mnt/wslg"
+            "/home/alice/.config/private-service"
+        ];
+        readOnlyPaths = [
+            "/home/alice/.pi/agent/settings.json"
+            "/home/alice/.pi/agent/models.json"
+        ];
+        readWritePaths = [ "/home/alice/.pi/agent/sessions" ];
+        throwawayFiles = [ "/home/alice/.pi/agent/auth.json" ];
+        environment.passThrough = [ "OPENAI_API_KEY" ];
+        egress.proxySocket = "/run/pi-egress/proxy.sock";
+    };
+}
+```
+
+`blockedPaths` extends built-in protections; it does not replace them. Configure the proxy service, its destination allowlist, and access to its socket in your own flake. Keep secrets out of `readOnlyPaths` and `readWritePaths`; use `throwawayFiles` when Pi needs a writable file copy. The module installs `pi-sandbox`; shell aliases or functions remain private-flake policy.
+
 ### Pi sandbox Git protection
 
 Git configuration and hooks are read-only in every writable repository, including submodules, linked worktrees, nested repositories, and bare repositories. The folders above them cannot be renamed or removed. A folder that is not a repository but contains one cannot be the working directory or a `-w` path.
